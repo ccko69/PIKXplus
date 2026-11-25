@@ -5,50 +5,36 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.updatePadding
+import androidx.core.view.*
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedCallback
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.decode.VideoFrameDecoder
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
 import com.ccko.pikxplus.shared.MainFrgAdpt
 import com.ccko.pikxplus.shared.SharedVM
-import com.ccko.pikxplus.ux.albums.AlbumsFrg
-import com.ccko.pikxplus.viewers.img.ImgFrg
-import com.ccko.pikxplus.viewers.vid.VidFrg
-import com.ccko.pikxplus.ux.photos.PhotosFrg
-import com.ccko.pikxplus.ux.settings.SetRepo
+import com.ccko.pikxplus.shared.data.MSRepo
 import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.utils.Constants
-import com.ccko.pikxplus.shared.data.MSRepo
 import com.ccko.pikxplus.shared.utils.PermissionHelper
+import com.ccko.pikxplus.ux.albums.AlbumsFrg
+import com.ccko.pikxplus.ux.photos.PhotosFrg
+import com.ccko.pikxplus.ux.settings.SetRepo
+import com.ccko.pikxplus.viewers.img.ImgFrg
+import com.ccko.pikxplus.viewers.vid.VidFrg
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
 class MainActivity :
 AppCompatActivity(),
 AlbumsFrg.OnAlbumSelectedListener,
@@ -81,7 +67,6 @@ ImgFrg.OnImageDeletedListener {
     sharedViewModel = ViewModelProvider(this)[SharedVM::class.java]
     WindowCompat.setDecorFitsSystemWindows(window, false)
     applyWindowInsets()
-    initializeCoil()
     setupNavigation()
     checkStoragePermission()
     observeViewerState()
@@ -89,54 +74,33 @@ ImgFrg.OnImageDeletedListener {
     handleIntent(intent)
     initBackPress()
   }
-  override fun onNewIntent(intent: Intent?) {
+  override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     if (intent != null) {
       handleIntent(intent)
     }
   }
   private fun handleIntent(intent: Intent) {
+    // ACTION_VIEW image/video is handled by ImageViewerActivity / VideoViewerActivity
+    // (Phase 3). MainActivity only remains the gallery shell + camera entry.
     when (intent.action) {
       Intent.ACTION_VIEW -> {
+        // Defensive: if something still routes VIEW here, forward to the viewer.
         val data = intent.data ?: return
-        val mimeType = contentResolver.getType(data) ?: ""
-        val isVideo = mimeType.startsWith("video/")
-        viewPager.setCurrentItem(MainFrgAdpt.POSITION_PHOTOS, false)
-        lifecycleScope.launch {
-          openExternalMedia(data, isVideo)
-        }
+        val mime = contentResolver.getType(data) ?: intent.type ?: ""
+        val isVideo = mime.startsWith("video/")
+        com.ccko.pikxplus.viewers.ViewerIntents.openExternal(this, data, isVideo)
       }
     }
   }
-  private suspend fun openExternalMedia(uri: Uri, isVideo: Boolean) {
-    val mediaItem = withContext(Dispatchers.IO) { MediaItems.fromUri(uri, contentResolver) }
-    if (mediaItem != null) {
-      openSingleItemViewer(mediaItem, isVideo)
-    } else {
-      Toast.makeText(this, "Cannot open file", Toast.LENGTH_SHORT).show()
-    }
-  }
-  private fun openSingleItemViewer(item: MediaItems, isVideo: Boolean) {
-    val list = listOf(item)
-    if (isVideo) {
-      openVideoPlayer(list, 0)
-    } else {
-      val imgFrg = ImgFrg()
-      imgFrg.arguments = Bundle().apply {
-        putParcelableArrayList("media_items", ArrayList(list))
-        putInt("current_index", 0)
-        putBoolean("user_picked", true)
-      }
-      openViewer(imgFrg)
-    }
-  }
+
+  /** In-app video open → dedicated VideoViewerActivity (no Recents tile). */
   fun openVideoPlayer(mediaList: List<MediaItems>, videoIndex: Int) {
-    val vidFrg = VidFrg()
-    vidFrg.arguments = Bundle().apply {
-      putParcelableArrayList("media_items", ArrayList(mediaList))
-      putInt("current_index", videoIndex)
+    val intent = com.ccko.pikxplus.viewers.ViewerIntents.videoIntent(this).apply {
+      putParcelableArrayListExtra("media_items", ArrayList(mediaList))
+      putExtra(com.ccko.pikxplus.viewers.ViewerIntents.EXTRA_START_INDEX, videoIndex)
     }
-    openViewer(vidFrg)
+    startActivity(intent)
   }
   private fun applyWindowInsets() {
     ViewCompat.setOnApplyWindowInsetsListener(fragmentContainer) { _, insets ->
@@ -410,35 +374,41 @@ ImgFrg.OnImageDeletedListener {
         }
     })
   }
-  private fun initializeCoil() {
-    val coilImageLoader = ImageLoader.Builder(this)
-    .memoryCache {
-      MemoryCache.Builder(this)
-      .maxSizePercent(0.50)
-      .build()
-    }
-    .diskCache {
-      DiskCache.Builder()
-      .directory(cacheDir.resolve("coil_cache"))
-      .maxSizeBytes(200L * 1024 * 1024)
-      .build()
-    }
-    .components {
-      add(GifDecoder.Factory())
-      if (Build.VERSION.SDK_INT >= 28) {
-        add(ImageDecoderDecoder.Factory())
-      }
-      add(VideoFrameDecoder.Factory())
-    }
-    .respectCacheHeaders(false)
-    .build()
-    Coil.setImageLoader(coilImageLoader)
-  }
+
   companion object {
-    lateinit var prefs: android.content.SharedPreferences
-    private set
+    /**
+     * App-wide SharedPreferences. Initialized from MainActivity or any viewer
+     * activity via [initPrefs]. Safe to call from Image/Video viewer hosts that
+     * never start MainActivity (external VIEW intent).
+     */
+    @JvmStatic
+    @Volatile
+    private var prefsRef: android.content.SharedPreferences? = null
+
+    /** Non-null after [initPrefs]; prefer [prefsOr] when a Context is available. */
+    @JvmStatic
+    val prefs: android.content.SharedPreferences
+      get() = prefsRef
+        ?: throw UninitializedPropertyAccessException(
+          "MainActivity.prefs not initialized — call MainActivity.initPrefs(context) first"
+        )
+
+    @JvmStatic
+    fun prefsOr(context: android.content.Context): android.content.SharedPreferences {
+      initPrefs(context)
+      return prefsRef!!
+    }
+
+    @JvmStatic
     fun initPrefs(context: android.content.Context) {
-      prefs = android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+      if (prefsRef == null) {
+        synchronized(this) {
+          if (prefsRef == null) {
+            prefsRef = android.preference.PreferenceManager
+              .getDefaultSharedPreferences(context.applicationContext)
+          }
+        }
+      }
     }
   }
 }

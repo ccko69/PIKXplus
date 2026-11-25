@@ -11,6 +11,7 @@
     <LinearLayout
         android:layout_height="48dp"
         android:layout_width="match_parent"
+        android:clickable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:id="@+id/btn_more_orientation">
@@ -30,6 +31,7 @@
     <LinearLayout
         android:layout_height="48dp"
         android:layout_width="match_parent"
+        android:clickable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:id="@+id/btn_more_delete">
@@ -49,6 +51,67 @@
     <LinearLayout
         android:layout_height="48dp"
         android:layout_width="match_parent"
+        android:clickable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:id="@+id/btn_more_rename">
+        <ImageButton
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:src="@drawable/ic_edit"
+            style="@style/StpBtn"
+            android:layout_gravity="center_vertical|start" />
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:gravity="center_vertical|start"
+            style="@style/VMTxt"
+            android:text="Rename" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:clickable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:id="@+id/btn_more_copy">
+        <ImageButton
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:src="@drawable/ic_copy"
+            style="@style/StpBtn"
+            android:layout_gravity="center_vertical|start" />
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:gravity="center_vertical|start"
+            style="@style/VMTxt"
+            android:text="Copy to PIKX" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:clickable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:id="@+id/btn_more_move">
+        <ImageButton
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:src="@drawable/ic_move"
+            style="@style/StpBtn"
+            android:layout_gravity="center_vertical|start" />
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:gravity="center_vertical|start"
+            style="@style/VMTxt"
+            android:text="Move to PIKX" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:clickable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:id="@+id/btn_more_slideshow">
@@ -68,6 +131,7 @@
     <LinearLayout
         android:layout_height="48dp"
         android:layout_width="match_parent"
+        android:clickable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:id="@+id/btn_more_enhance">
@@ -87,6 +151,7 @@
     <LinearLayout
         android:layout_height="48dp"
         android:layout_width="match_parent"
+        android:clickable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:id="@+id/btn_more_info">

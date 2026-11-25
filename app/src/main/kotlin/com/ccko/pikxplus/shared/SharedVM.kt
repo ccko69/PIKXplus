@@ -1,12 +1,10 @@
 package com.ccko.pikxplus.shared
-
 import androidx.lifecycle.ViewModel
 import com.ccko.pikxplus.shared.data.AlbumInfo
-import com.ccko.pikxplus.ux.search.SearchFrg
+import com.ccko.pikxplus.shared.data.MediaBrowseFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
 /**
  * Shared ViewModel for cross-fragment communication.
  *
@@ -17,14 +15,13 @@ import kotlinx.coroutines.flow.asStateFlow
  *   - AlbumsFrg       → PhotosFrg    : current album
  *   - ImgFrg          → MainActivity : viewer active state
  */
- 
 class SharedVM : ViewModel() {
     // ===== SEARCH FILTER =====
     // Set by SearchFrg, observed by PhotosFrg.
-    private val _filter = MutableStateFlow<SearchFrg.Filter?>(null)
-    val filter: StateFlow<SearchFrg.Filter?> = _filter.asStateFlow()
+    private val _filter = MutableStateFlow<MediaBrowseFilter?>(null)
+    val filter: StateFlow<MediaBrowseFilter?> = _filter.asStateFlow()
     
-    fun setFilter(filter: SearchFrg.Filter?) {
+    fun setFilter(filter: MediaBrowseFilter?) {
         _filter.value = filter
     }
     // ===== CURRENT VIEWING POSITION =====
@@ -63,7 +60,6 @@ class SharedVM : ViewModel() {
     fun notifyItemDeleted(position: Int) {
         _deletedPosition.value = position
     }
-
     fun clearDeletedPosition() {
         _deletedPosition.value = null
     }
@@ -83,4 +79,22 @@ class SharedVM : ViewModel() {
     fun setViewerActive(active: Boolean) {
         _isViewerActive.value = active
     }
+    // ===== RENAME / LIBRARY PATCH =====
+    data class ItemRename(val id: String, val newName: String)
+    private val _itemRenamed = MutableStateFlow<ItemRename?>(null)
+    val itemRenamed: StateFlow<ItemRename?> = _itemRenamed.asStateFlow()
+
+    fun notifyItemRenamed(id: String, newName: String) {
+        _itemRenamed.value = ItemRename(id, newName)
+    }
+    fun clearItemRenamed() {
+        _itemRenamed.value = null
+    }
+    /** Bump to ask Photos/Albums to soft-refresh without a full MediaStore rescan. */
+    private val _libraryEpoch = MutableStateFlow(0L)
+    val libraryEpoch: StateFlow<Long> = _libraryEpoch.asStateFlow()
+    fun bumpLibraryEpoch() {
+        _libraryEpoch.value = _libraryEpoch.value + 1
+    }
+
 }

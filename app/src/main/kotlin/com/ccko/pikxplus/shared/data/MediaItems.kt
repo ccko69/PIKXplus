@@ -32,6 +32,13 @@ data class MediaItems(
   val isOnSdCard: Boolean
     get() = volumeName != null && volumeName != "external_primary"
 
+  /**
+   * Stable cross-volume identity for selection, diffing, and bookmarks.
+   * Do not use adapter position as identity.
+   */
+  val stableKey: String
+    get() = MediaIds.mediaKey(id, volumeName)
+
   fun isVideo(): Boolean = type == MediaType.VIDEO
   fun isAnimated(): Boolean = type == MediaType.ANIMATED
   fun isStaticImage(): Boolean = type == MediaType.IMAGE
@@ -119,75 +126,89 @@ data class MediaItems(
      * Builds a single MediaItems from a content URI.
      * Safe fallback when the URI doesn’t belong to a known album bucket.
      */
+    /**
+     * Builds a single MediaItems from a content/file URI.
+     * Tolerates partial columns and non-MediaStore providers (file managers).
+     * Always returns at least a minimal item when the URI is readable.
+     */
     fun fromUri(uri: Uri, contentResolver: ContentResolver): MediaItems? {
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.WIDTH,
-            MediaStore.MediaColumns.HEIGHT,
-            MediaStore.MediaColumns.DURATION,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.BUCKET_ID,
-            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.VOLUME_NAME
-        )
-        return try {
-            contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+        fun col(c: android.database.Cursor, name: String): Int =
+            c.getColumnIndex(name)
+
+        fun str(c: android.database.Cursor, name: String): String? {
+            val i = col(c, name)
+            return if (i >= 0 && !c.isNull(i)) c.getString(i) else null
+        }
+        fun lng(c: android.database.Cursor, name: String): Long {
+            val i = col(c, name)
+            return if (i >= 0 && !c.isNull(i)) c.getLong(i) else 0L
+        }
+        fun intv(c: android.database.Cursor, name: String): Int {
+            val i = col(c, name)
+            return if (i >= 0 && !c.isNull(i)) c.getInt(i) else 0
+        }
+
+        // 1) Prefer a MediaStore-style query with optional columns
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
-                    val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
-                    val name = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME))
-                    val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED))
-                    val size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE))
-                    val mimeType = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE))
-                    val width = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH))
-                    val height = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT))
-                    val duration = if (mimeType?.startsWith("video/") == true)
-                        cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION))
-                    else 0L
-                    val bucketId = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID))
-                    val bucketName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME))
-                    val relativePath = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH))
-                    val volumeName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME))
-    
-                    if (mimeType?.startsWith("video/") == true) {
+                    val mimeType = str(cursor, MediaStore.MediaColumns.MIME_TYPE)
+                        ?: contentResolver.getType(uri)
+                        ?: "image/*"
+                    val id = lng(cursor, MediaStore.MediaColumns._ID).let {
+                        if (it != 0L) it.toString() else uri.toString().hashCode().toString()
+                    }
+                    val name = str(cursor, MediaStore.MediaColumns.DISPLAY_NAME)
+                        ?: uri.lastPathSegment
+                        ?: "media"
+                    val dateModified = lng(cursor, MediaStore.MediaColumns.DATE_MODIFIED)
+                    val size = lng(cursor, MediaStore.MediaColumns.SIZE)
+                    val width = intv(cursor, MediaStore.MediaColumns.WIDTH)
+                    val height = intv(cursor, MediaStore.MediaColumns.HEIGHT)
+                    val duration = if (mimeType.startsWith("video/"))
+                        lng(cursor, MediaStore.MediaColumns.DURATION) else 0L
+                    val bucketId = str(cursor, MediaStore.MediaColumns.BUCKET_ID)
+                    val bucketName = str(cursor, MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+                    val relativePath = str(cursor, MediaStore.MediaColumns.RELATIVE_PATH)
+                    val volumeName = str(cursor, MediaStore.MediaColumns.VOLUME_NAME)
+
+                    return if (mimeType.startsWith("video/")) {
                         createVideo(
-                            id = id.toString(),
-                            name = name ?: "video",
-                            dateModified = dateModified,
-                            size = size,
-                            uri = uri,
-                            mimeType = mimeType,
-                            width = width,
-                            height = height,
-                            duration = duration,
-                            bucketId = bucketId,
-                            bucketName = bucketName,
-                            relativePath = relativePath,
-                            volumeName = volumeName
+                            id = id, name = name, dateModified = dateModified, size = size,
+                            uri = uri, mimeType = mimeType, width = width, height = height,
+                            duration = duration, bucketId = bucketId, bucketName = bucketName,
+                            relativePath = relativePath, volumeName = volumeName
                         )
                     } else {
                         createImage(
-                            id = id.toString(),
-                            name = name ?: "image",
-                            dateModified = dateModified,
-                            size = size,
-                            uri = uri,
-                            mimeType = mimeType ?: "image/*",
-                            width = width,
-                            height = height,
-                            bucketId = bucketId,
-                            bucketName = bucketName,
-                            relativePath = relativePath,
-                            volumeName = volumeName
+                            id = id, name = name, dateModified = dateModified, size = size,
+                            uri = uri, mimeType = mimeType, width = width, height = height,
+                            bucketId = bucketId, bucketName = bucketName,
+                            relativePath = relativePath, volumeName = volumeName
                         )
                     }
-                } else null
+                }
             }
-        } catch (e: Exception) {
-            null
+        } catch (_: Exception) { /* fall through to minimal item */ }
+
+        // 2) Minimal fallback so external VIEW still opens something
+        val mime = try { contentResolver.getType(uri) } catch (_: Exception) { null }
+            ?: when {
+                uri.toString().contains("video", true) -> "video/*"
+                else -> "image/*"
+            }
+        val name = uri.lastPathSegment ?: "media"
+        val id = uri.toString().hashCode().toString()
+        return if (mime.startsWith("video/")) {
+            createVideo(
+                id = id, name = name, dateModified = 0L, size = 0L,
+                uri = uri, mimeType = mime, width = 0, height = 0, duration = 0L
+            )
+        } else {
+            createImage(
+                id = id, name = name, dateModified = 0L, size = 0L,
+                uri = uri, mimeType = mime, width = 0, height = 0
+            )
         }
     }
     

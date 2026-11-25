@@ -17,24 +17,18 @@ class SetRepo(context: Context) {
   val sharedPrefs: SharedPreferences get() = prefs
   // ---------------- Boolean preferences ----------------
   val imgMaxBrightness:       Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_MAX_BRIGHTNESS, false)
-  // val imgDetailedInfo:        Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_DETAILED_INFO, false)
   val imgHotspotEnabled:      Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_HOTSPOT, true)
   val imgHeaderEnabled:       Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_HEADER, true)
   val imgParallaxEnabled:     Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_PARALLAX, false)
   val imgLoopEnabled:         Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_LOOP, false)
-  // val imgAutoRotation:        Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_AUTO_ROTATION, false) // Auto Rotation CheckBox.
   val imgAutoMirror:          Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.IMG_MIRROR, false)
+  // ---------------- Float preferences (Color Adjust) ----------------
+  val imgAdjBrightness:       Flow<Float> = prefs.getFloatFlow(PrefKeys.IMG_ADJ_BRIGHTNESS, 0f)
+  val imgAdjContrast:         Flow<Float> = prefs.getFloatFlow(PrefKeys.IMG_ADJ_CONTRAST, 1f)
+  val imgAdjSaturation:       Flow<Float> = prefs.getFloatFlow(PrefKeys.IMG_ADJ_SATURATION, 1f)
   val vidMaxBrightness:       Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.VID_MAX_BRIGHTNESS, false)
   val vidMute:                Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.VID_MUTE, false)
   val vidLoop:                Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.VID_LOOP, false)
-  /** Single source of truth: "portrait" | "landscape" | "auto". */
-  val vidLandscapeMode: Flow<String> = prefs.getStringFlow(PrefKeys.VID_LANDSCAPE_MODE, "portrait")
-  /** Derived: force landscape = mode == "landscape". */
-  val vidForceLandscape: Flow<Boolean> = vidLandscapeMode.map { it == "landscape" }
-  /** Derived: force portrait = mode == "portrait". */
-  val vidForcePortrait: Flow<Boolean> = vidLandscapeMode.map { it == "portrait" }
-  /** Derived: auto from video dimensions = mode == "auto". */
-  val vidAutoFromDimensions: Flow<Boolean> = vidLandscapeMode.map { it == "auto" }
   val vidSmartPrevious:       Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.VID_SMART_PREVIOUS, false)
   val vidRemember:            Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.VID_REMEMBER, false)
   val vidSmartResume:         Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.VID_SMART_RESUME, false)
@@ -50,15 +44,18 @@ class SetRepo(context: Context) {
   val genNomedia:             Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.GEN_NOMEDIA, true)
   val genDot:                 Flow<Boolean> = prefs.getBooleanFlow(PrefKeys.GEN_DOT, false)
   // ---------------- String preferences (DropDown) ----------------
-  val imgThumbQuality: Flow<String> = prefs.getStringFlow(PrefKeys.IMG_THUMB_QUALITY, "medium")
+  val imgThumbQuality:        Flow<String>  = prefs.getStringFlow(PrefKeys.IMG_THUMB_QUALITY, "medium")
+  val imgAnimation:           Flow<String>  = prefs.getStringFlow(PrefKeys.IMG_ANIMATION, "fade")
   /** Single source of truth: "disable" | "right" | "left". */
-  val imgAutoRotationMode: Flow<String> =
-  prefs.getStringFlow(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable")
-  /** Derived: enabled = mode != "disable". Same name/semantics as before → SetCtrl unchanged. */
-  val imgAutoRotation: Flow<Boolean> = imgAutoRotationMode.map { it != "disable" }
-  /** Derived: direction is the mode itself. SetCtrl only checks == "right", so "disable" is safe. */
-  val imgAutoRotateDirection: Flow<String> = imgAutoRotationMode
-  val imgAnimation: Flow<String> = prefs.getStringFlow(PrefKeys.IMG_ANIMATION, "fade")
+  val imgAutoRotationMode:    Flow<String>  = prefs.getStringFlow(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable")
+  val imgAutoRotation:        Flow<Boolean> = imgAutoRotationMode.map { it != "disable" }
+  val imgAutoRotateDirection: Flow<String>  = imgAutoRotationMode
+  /** Single source of truth: "portrait" | "landscape" | "auto". */
+  val vidLandscapeMode:       Flow<String>  = prefs.getStringFlow(PrefKeys.VID_LANDSCAPE_MODE, "portrait")
+  val vidForceLandscape:      Flow<Boolean> = vidLandscapeMode.map { it == "landscape" }
+  val vidForcePortrait:       Flow<Boolean> = vidLandscapeMode.map { it == "portrait" }
+  val vidAutoFromDimensions:  Flow<Boolean> = vidLandscapeMode.map { it == "auto" }
+  
   // ---------------- Int preferences (SeekBar) ----------------
   val vidAutohideDelay: Flow<Int> = prefs.getIntFlow(PrefKeys.VID_AUTOHIDE, 5)
   // ------::::::
@@ -110,6 +107,18 @@ class SetRepo(context: Context) {
     }
     registerOnSharedPreferenceChangeListener(listener)
     trySend(getInt(key, defaultValue))
+    awaitClose { unregisterOnSharedPreferenceChangeListener(listener) }
+  }
+  private fun SharedPreferences.getFloatFlow(key: String, defaultValue: Float): Flow<Float> =
+  callbackFlow {
+    val listener =
+    SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+      if (changedKey == key) {
+        trySend(getFloat(key, defaultValue))
+      }
+    }
+    registerOnSharedPreferenceChangeListener(listener)
+    trySend(getFloat(key, defaultValue))
     awaitClose { unregisterOnSharedPreferenceChangeListener(listener) }
   }
 }

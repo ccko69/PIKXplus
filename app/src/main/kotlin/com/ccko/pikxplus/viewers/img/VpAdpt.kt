@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers.img
-
 import android.graphics.drawable.Animatable
 import android.os.Build
 import android.util.SparseArray
@@ -20,13 +19,13 @@ import com.ccko.pikxplus.R
 import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.utils.ImgClrAdjst
 import com.ccko.pikxplus.shared.utils.PulseOrbView
+import com.ccko.pikxplus.ux.settings.PrefKeys
 import com.ccko.pikxplus.viewers.img.VpAdpt
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.helper.ImageMatrixController
 import java.lang.ref.WeakReference
 // import com.ccko.pikxplus.shared.utils.ImgMatrixCtrl
-
 /**
  * ViewPager2 adapter for ImgFrg.
  *
@@ -44,7 +43,6 @@ class VpAdpt(
   private val imageTouchListener: View.OnTouchListener?,
   private val onImageReady: (Int) -> Unit
 ) : RecyclerView.Adapter<VpAdpt.ViewHolder>() {
-
   companion object {
     private const val TYPE_IMAGE_REGULAR = 0
     private const val TYPE_IMAGE_LARGE = 1
@@ -55,13 +53,36 @@ class VpAdpt(
   private val zoomablePageMap = SparseArray<ZoomablePage>()
   private var currentPosition = 0
   private val activeVideoHolders = mutableSetOf<WeakReference<VideoViewHolder>>()
-  
-  // Load saved values
-  // private val prefs = MainActivity.prefs
-  // val prefBrightness = prefs.getFloat("img_adj_brightness", 0f)
-  // val prefContrast   = prefs.getFloat("img_adj_contrast", 1f)
-  // val prefSaturation = prefs.getFloat("img_adj_saturation", 1f)
-
+  // Latest color-adjust values from settings. Applied to all bound pages immediately,
+  // and to any new page as it's created in onCreateViewHolder.
+  private var adjBrightness = 0f
+  private var adjContrast = 1f
+  private var adjSaturation = 1f
+  /** Apply the latest color-adjust values to a newly created page. */
+  private fun applyColorAdjustToPage(page: ZoomablePage) {
+    when (page) {
+      is SsivZoomablePage -> {
+        page.adjuster.setBrightness(adjBrightness)
+        page.adjuster.setContrast(adjContrast)
+        page.adjuster.setSaturation(adjSaturation)
+      }
+      is ImageViewZoomablePage -> {
+        page.adjuster.setBrightness(adjBrightness)
+        page.adjuster.setContrast(adjContrast)
+        page.adjuster.setSaturation(adjSaturation)
+      }
+      else -> { /* VideoZoomablePage: no-op */ }
+    }
+  }
+  /** Push new color-adjust values to all currently bound pages and remember them for future ones. */
+  fun setColorAdjustValues(brightness: Float, contrast: Float, saturation: Float) {
+    adjBrightness = brightness
+    adjContrast = contrast
+    adjSaturation = saturation
+    for (i in 0 until zoomablePageMap.size()) {
+      applyColorAdjustToPage(zoomablePageMap[zoomablePageMap.keyAt(i)])
+    }
+  }
   /** Returns the ZoomablePage currently bound at [position], or null. */
   fun getZoomablePageAt(position: Int): ZoomablePage? = zoomablePageMap[position]
   fun submitList(newList: List<MediaItems>) {
@@ -86,9 +107,7 @@ class VpAdpt(
     for (ref in activeVideoHolders) { ref.get()?.releasePlayer() }
     activeVideoHolders.clear()
   }
-
   override fun getItemCount(): Int = mediaList.size
-
   override fun getItemViewType(position: Int): Int {
     val item = mediaList[position]
     return when {
@@ -123,6 +142,9 @@ class VpAdpt(
   }
   override fun onViewRecycled(holder: ViewHolder) {
     super.onViewRecycled(holder)
+    if (holder is VideoViewHolder) {
+      holder.releasePlayer()
+    }
     zoomablePageMap.remove(holder.bindingAdapterPosition)
   }
   // ===== VIEW HOLDERS =====
@@ -133,25 +155,21 @@ class VpAdpt(
   inner class ImageViewHolderRegular(itemView: View) : ViewHolder(itemView) {
     private val imageView: ImageView = itemView.findViewById(R.id.imageView)
     private val progress: PulseOrbView = itemView.findViewById(R.id.progress)
-
     private var matrixController: ImageMatrixController? = null
-
     override fun bind(item: MediaItems, position: Int) {
       // Create and register ZoomablePage wrapper
       val zoomable = ImageViewZoomablePage(imageView, itemView.context).also {
         matrixController = it.controller
       }
       zoomablePageMap.put(position, zoomable)
-
+      applyColorAdjustToPage(zoomable)
       // Attach touch listener (same for all types)
       imageView.setOnTouchListener(imageTouchListener)
-
       // Reset state
       imageView.visibility = View.GONE
       progress.visibility = View.VISIBLE
       progress.start()
       imageView.setImageDrawable(null)
-
       // Load with Coil (handles all formats, including animated)
       loadWithCoil(item, position)
     }
@@ -160,8 +178,7 @@ class VpAdpt(
         crossfade(true)
         placeholder(R.drawable.ic_broken_image)
         error(R.drawable.ic_broken_image)
-        size(2048)
-
+        //size(2048)
         if (item.isAnimated()) {
           if (Build.VERSION.SDK_INT >= 28) {
             decoderFactory(ImageDecoderDecoder.Factory())
@@ -170,23 +187,19 @@ class VpAdpt(
           }
           allowHardware(false)
         }
-
         listener(
           onSuccess = { _, result ->
             progress.visibility = View.GONE
             progress.stop()
             imageView.visibility = View.VISIBLE
             onImageReady(position)
-
             // Wait for layout, then fit to screen
             imageView.post {
               matrixController?.resetToFit(false)
             }
-
             (result.drawable as? Animatable)?.start()
           },
           onError = { _, _ ->
-
             progress.visibility = View.GONE
             imageView.setImageResource(R.drawable.ic_broken_image)
             imageView.visibility = View.VISIBLE
@@ -200,18 +213,15 @@ class VpAdpt(
   inner class ImageViewHolderLarge(itemView: View) : ViewHolder(itemView) {
     private val ssImageView: SubsamplingScaleImageView = itemView.findViewById(R.id.scaleImageView)
     private val progress: PulseOrbView = itemView.findViewById(R.id.progress)
-
     override fun bind(item: MediaItems, position: Int) {
       val zoomable = SsivZoomablePage(ssImageView)
       zoomablePageMap.put(position, zoomable)
-
+      applyColorAdjustToPage(zoomable)
       ssImageView.setOnTouchListener(imageTouchListener)
-
       ssImageView.visibility = View.GONE
       progress.visibility = View.VISIBLE
       progress.start()
       ssImageView.recycle()
-
       try {
         ssImageView.setImage(ImageSource.uri(item.uri).tilingEnabled())
         ssImageView.visibility = View.VISIBLE
@@ -227,7 +237,7 @@ class VpAdpt(
       val imageView = ImageView(itemView.context)
       imageView.load(item.uri) {
         crossfade(true)
-        size(2048)
+        //size(2048)
         listener(onSuccess = { _, _ ->
             progress.visibility = View.GONE
             progress.stop()
@@ -243,7 +253,6 @@ class VpAdpt(
     private var player: ExoPlayer? = null
     private var currentPosition = -1
     private var playerListener: Player.Listener? = null
-
     private val attachListener = object : View.OnAttachStateChangeListener {
       override fun onViewAttachedToWindow(v: View) {
         activeVideoHolders.add(WeakReference(this@VideoViewHolder))
@@ -256,7 +265,6 @@ class VpAdpt(
         activeVideoHolders.removeAll { it.get() == this@VideoViewHolder }
         pausePlayback()
       }
-
     }
     init {
       itemView.addOnAttachStateChangeListener(attachListener)
@@ -266,7 +274,6 @@ class VpAdpt(
       zoomablePageMap.put(position, VideoZoomablePage()) // add dummy zoomable
       // Set touch listener for gestures (long press etc.)
       playerView.setOnTouchListener(imageTouchListener)
-
       val context = itemView.context
       // Create or reuse player
       if (player == null) {
@@ -276,21 +283,22 @@ class VpAdpt(
         }
         playerView.player = player
         playerView.setControllerShowTimeoutMs(0)
-        // Custom controller layout (see section 2)
+        // Custom controller layout
         // playerView.setControllerLayoutId(R.layout.exo_custom_controls) // optional
       }
       // Stop and clear previous media
       player?.stop()
       player?.clearMediaItems()
       // Set new media
+      progress.visibility = View.VISIBLE
+      playerView.visibility = View.INVISIBLE
+      // playerView.visibility = View.GONE
       player?.setMediaItem(MediaItem.fromUri(item.uri))
       player?.prepare()
       // Show loading indicator
-      progress.visibility = View.VISIBLE
       progress.start()
-      playerView.visibility = View.GONE
       // Remove old listener to avoid duplicates
-      playerListener?.let { player?.removeListener(it) }
+      // playerListener?.let { player?.removeListener(it) }
       // Create new listener
       playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -303,7 +311,7 @@ class VpAdpt(
       }
       player?.addListener(playerListener!!)
       // If this position is currently active, start playback
-      if (position == adapterPosition) {
+      if (position == currentPosition) {
         startPlayback()
       }
     }
@@ -318,21 +326,21 @@ class VpAdpt(
       playerListener = null
       player?.release()
       player = null
-      playerView.player = null
+      // playerView.player = null
       itemView.removeOnAttachStateChangeListener(attachListener) // avoid leaks
     }
     fun onViewRecycled() {
       // Pause and release when recycled
-      releasePlayer()
+      // releasePlayer()
       // Remove from map
-      zoomablePageMap.remove(currentPosition)
+      // zoomablePageMap.remove(currentPosition)
     }
   }
 }
 // ===== ZoomablePage Interface and Implementations =====
 /**
-     * Unified interface for zoom/pan operations across SSIV and ImageView+Controller.
-     */
+ * Unified interface for zoom/pan operations across SSIV and ImageView+Controller.
+ */
 interface ZoomablePage {
   fun getScale(): Float
   fun getFillScale(): Float
@@ -365,14 +373,13 @@ class VideoZoomablePage : ZoomablePage {
   override fun autoEnhance() { /* no-op */ }
   override fun reset() { /* no-op */ }
 }
-
 /** Wrapper for SubsamplingScaleImageView. */
 class SsivZoomablePage(private val ssiv: SubsamplingScaleImageView) : ZoomablePage {
   val adjuster: ImgClrAdjst = ImgClrAdjst(ssiv).apply {
-  val prefs = MainActivity.prefs
-    setBrightness(prefs.getFloat("img_adj_brightness", 0f))
-    setContrast(prefs.getFloat("img_adj_contrast", 1f))
-    setSaturation(prefs.getFloat("img_adj_saturation", 1f))
+    val prefs = MainActivity.prefsOr(ssiv.context)
+    setBrightness(prefs.getFloat(PrefKeys.IMG_ADJ_BRIGHTNESS, 0f))
+    setContrast(prefs.getFloat(PrefKeys.IMG_ADJ_CONTRAST, 1f))
+    setSaturation(prefs.getFloat(PrefKeys.IMG_ADJ_SATURATION, 1f))
   }
   init {
     ssiv.setDoubleTapZoomScale(1.2f)
@@ -420,17 +427,16 @@ class SsivZoomablePage(private val ssiv: SubsamplingScaleImageView) : ZoomablePa
   override fun autoEnhance() {adjuster.autoEnhance()}
   override fun reset() { adjuster.reset() }
 }
-
 /** Wrapper for ImageView + ImageMatrixController.java. */
 class ImageViewZoomablePage(
   private val imageView: ImageView,
   context: android.content.Context
 ) : ZoomablePage {
   val adjuster: ImgClrAdjst = ImgClrAdjst(imageView).apply {
-  val prefs = MainActivity.prefs
-    setBrightness(prefs.getFloat("img_adj_brightness", 0f))
-    setContrast(prefs.getFloat("img_adj_contrast", 1f))
-    setSaturation(prefs.getFloat("img_adj_saturation", 1f))
+    val prefs = MainActivity.prefsOr(context)
+    setBrightness(prefs.getFloat(PrefKeys.IMG_ADJ_BRIGHTNESS, 0f))
+    setContrast(prefs.getFloat(PrefKeys.IMG_ADJ_CONTRAST, 1f))
+    setSaturation(prefs.getFloat(PrefKeys.IMG_ADJ_SATURATION, 1f))
   }
   // val controller: ImageMatrixController = ImageMatrixController(imageView).apply {
   val controller: ImageMatrixController = ImageMatrixController(imageView).apply {

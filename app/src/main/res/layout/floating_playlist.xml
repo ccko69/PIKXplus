@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:layout_width="match_parent"
     app:cardElevation="8dp"
-    app:cardBackgroundColor="#88000000"
+    app:cardBackgroundColor="@color/surface_scrim"
     app:cardCornerRadius="12dp">
     <LinearLayout
         android:layout_height="match_parent"

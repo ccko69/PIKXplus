@@ -3,7 +3,6 @@ import android.content.Context
 import android.util.AttributeSet
 import androidx.preference.DialogPreference
 import com.ccko.pikxplus.R
-import com.google.android.material.slider.Slider
 class ColorAdjustPreference @JvmOverloads constructor(
   context: Context,
   attrs: AttributeSet? = null
@@ -11,8 +10,8 @@ class ColorAdjustPreference @JvmOverloads constructor(
   init {
     // Use the same layout for the dialog and the summary
     dialogLayoutResource = R.layout.dialog_color_adjust
-    // positiveButtonText = "Apply"
-    // negativeButtonText = "Cancel"
+    positiveButtonText = "Apply"
+    negativeButtonText = "Cancel"
   }
   override fun onGetDefaultValue(a: android.content.res.TypedArray, index: Int): Any? {
     return a.getString(index)

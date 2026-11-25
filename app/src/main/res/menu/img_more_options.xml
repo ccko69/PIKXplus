@@ -6,6 +6,11 @@
         android:iconTint="@color/black"
         android:title="Orientation" />
     <item
+        android:id="@+id/img_rename"
+        android:icon="@drawable/ic_edit"
+        android:iconTint="@color/black"
+        android:title="Rename" />
+    <item
         android:id="@+id/img_delete"
         android:icon="@drawable/ic_delete"
         android:iconTint="@color/black"

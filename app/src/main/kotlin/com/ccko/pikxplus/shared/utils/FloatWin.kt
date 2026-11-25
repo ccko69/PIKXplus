@@ -64,8 +64,8 @@ class FloatWin(private val context: Context, private val anchorView: View) {
       TYPE_SPEED ->
       show(
         layoutResId,
-        dpToPx(350),
-        dpToPx(80),
+        dpToPx(400), // 350
+        dpToPx(100), // 80
         dpToPx(120),
         margin0,
         Gravity.TOP or Gravity.CENTER_HORIZONTAL,
@@ -81,7 +81,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
           playlistWidth,
           playlistHeight,
           dpToPx(80),
-          dpToPx(16),
+          margin16, // dpToPx(16),
           Gravity.TOP or Gravity.END,
           setupCallback,
           false,
@@ -94,7 +94,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
           layoutResId,
           seekHorizV,
           seekHorizH,
-          dpToPx(0),
+          margin0, // dpToPx(0),
           dpToPx(28),
           Gravity.START or Gravity.CENTER_VERTICAL,
           setupCallback,
@@ -109,7 +109,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
           layoutResId,
           seekHorizV,
           seekHorizH,
-          dpToPx(0),
+          margin0, //dpToPx(0),
           dpToPx(28),
           Gravity.END or Gravity.CENTER_VERTICAL,
           setupCallback,
@@ -307,7 +307,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
     autoHideRunnable?.let { autoHideHandler.removeCallbacks(it) }
     autoHideRunnable = null
   }
-  @Suppress("DEPRECATION")
+  // @Suppress("DEPRECATION")
   private fun getDisplayMetrics(): android.util.DisplayMetrics {
     val metrics = android.util.DisplayMetrics()
     val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager

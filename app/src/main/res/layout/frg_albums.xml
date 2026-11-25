@@ -36,13 +36,14 @@ android:layout_height="match_parent">
     android:id="@+id/swipeRefreshAlbums"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    app:swipeRefreshLayoutProgressSpinnerBackgroundColor="@android:color/transparent"
     app:layout_behavior="@string/appbar_scrolling_view_behavior">
         <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/ryclAlbums"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:padding="8dp"
-        android:background="#CC161616"
+        android:background="@color/surface_card_translucent"
         android:fitsSystemWindows="false"
         android:clipToPadding="false" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

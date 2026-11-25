@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
-        android:background="#1F1F1F" />
+        android:background="@color/surface_elevated" />
     <!-- Selection border. Visible only for the currently viewed item. -->
     <View
         android:id="@+id/stripSelectedBorder"

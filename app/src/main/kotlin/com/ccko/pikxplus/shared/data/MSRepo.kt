@@ -13,13 +13,18 @@ import android.content.ContentResolver
  * Repository for MediaStore queries.
  * All methods are suspend functions to run on IO dispatcher.
  *
- * NOTE: Animated WebP detection is deferred to the viewer (lazy) for performance.
- *       GIFs are detected here by MIME type since it's free (no I/O needed).
+ * GIFs are classified by MIME type. Animated WebP is inspected only when the
+ * Animated/GIF Search filter is active, with results cached in app preferences.
  */
 class MSRepo(private val context: Context) {
 
     companion object {
         private const val TAG = "MediaStoreRepository"
+        private const val WEBP_CACHE_PREFS = "webp_cache"
+    }
+
+    private val webpAnimationCache by lazy {
+        context.getSharedPreferences(WEBP_CACHE_PREFS, Context.MODE_PRIVATE)
     }
     // ===== ALBUM LOADING =====
     /**
@@ -30,6 +35,9 @@ class MSRepo(private val context: Context) {
         val albumMap = LinkedHashMap<String, AlbumInfo>()
         loadImageAlbums(albumMap)
         loadVideoAlbums(albumMap)
+        // Same leaf folder name under different parents (…/image/a vs …/pic/a)
+        // → show "image/a" and "pic/a" so neither album disappears from the UI.
+        disambiguateDuplicateAlbumNames(albumMap)
 
         val albums = mutableListOf<AlbumInfo>()
         var totalPhotos = 0
@@ -58,6 +66,56 @@ class MSRepo(private val context: Context) {
         }
         albums.addAll(albumMap.values)
         albums
+    }
+
+    /**
+     * When two+ albums share the same bucket display name, prefix with the parent
+     * folder from [AlbumInfo.relativePath] (e.g. image/a, pic/a).
+     * If still colliding, widen to more path segments or append volume.
+     */
+    private fun disambiguateDuplicateAlbumNames(albumMap: MutableMap<String, AlbumInfo>) {
+        fun pathSegments(rel: String?): List<String> =
+            rel?.trim('/')
+                ?.split('/')
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                .orEmpty()
+
+        fun displayWithParents(segments: List<String>, leaf: String, depth: Int): String {
+            if (segments.isEmpty()) return leaf
+            val take = depth.coerceAtMost(segments.size)
+            val parents = segments.takeLast(take).dropLast(1) // drop leaf if included
+            // segments are path folders; leaf is bucket name which is usually last segment
+            val prefix = segments.dropLast(1).takeLast(depth.coerceAtLeast(1))
+            return if (prefix.isEmpty()) leaf else prefix.joinToString("/") + "/" + leaf
+        }
+
+        var depth = 1
+        while (depth <= 4) {
+            val groups = albumMap.values.groupBy { it.name.lowercase() }
+            val collisions = groups.filter { it.value.size > 1 }
+            if (collisions.isEmpty()) break
+            for (group in collisions.values) {
+                for (album in group) {
+                    val segs = pathSegments(album.relativePath)
+                    val leaf = album.name.substringAfterLast('/')
+                    val newName = when {
+                        segs.size >= 2 -> {
+                            val parents = segs.dropLast(1).takeLast(depth)
+                            (parents + leaf).joinToString("/")
+                        }
+                        !album.volumeName.isNullOrBlank() &&
+                            album.volumeName != "external_primary" ->
+                            "${album.volumeName}/$leaf"
+                        else -> leaf
+                    }
+                    if (newName != album.name) {
+                        albumMap[album.id] = album.copy(name = newName)
+                    }
+                }
+            }
+            depth++
+        }
     }
     /**
      * Load image albums and populate the map.
@@ -99,14 +157,15 @@ class MSRepo(private val context: Context) {
                     )
                     // FIX: getOrPut only sets thumbnail on first encounter (newest image).
                     // it does NOT overwrite thumbnailUri afterward — that was making it the oldest.
-                    val album = albumMap.getOrPut(bucketId) {
+                    val stableId = MediaIds.albumId(bucketId, relativePath, volumeName)
+                    val album = albumMap.getOrPut(stableId) {
                         AlbumInfo(
-                            id           = bucketId,
-                            name         = bucketName,
+                            id           = stableId,
+                            name         = bucketName ?: "Unknown",
                             photoCount   = 0,
                             videoCount   = 0,
                             thumbnailUri = thumbnailUri,
-                            relativePath = relativePath,
+                            relativePath = MediaIds.normalizeRelativePath(relativePath),
                             volumeName   = volumeName
                         )
                     }
@@ -156,14 +215,15 @@ class MSRepo(private val context: Context) {
                         MediaStore.Video.Media.EXTERNAL_CONTENT_URI, videoId
                     )
 
-                    val album = albumMap.getOrPut(bucketId) {
+                    val stableId = MediaIds.albumId(bucketId, relativePath, volumeName)
+                    val album = albumMap.getOrPut(stableId) {
                         AlbumInfo(
-                            id           = bucketId,
-                            name         = bucketName,
+                            id           = stableId,
+                            name         = bucketName ?: "Unknown",
                             photoCount   = 0,
                             videoCount   = 0,
                             thumbnailUri = thumbnailUri, // Only used if no photos exist
-                            relativePath = relativePath,
+                            relativePath = MediaIds.normalizeRelativePath(relativePath),
                             volumeName   = volumeName
                         )
                     }
@@ -186,14 +246,65 @@ class MSRepo(private val context: Context) {
     suspend fun loadMediaCount(
         albumId: String?,
         albumName: String?,
-        folderName: String?
+        folderName: String?,
+        filter: MediaBrowseFilter? = null
     ): Int = withContext(Dispatchers.IO) {
-        getImageCount(albumId, albumName, folderName) +
-        getVideoCount(albumId, albumName, folderName)
+        val imageCount = if (filter?.type == MediaBrowseFilter.Type.ANIMATED) {
+            countAnimatedImages(albumId, albumName, folderName, filter)
+        } else {
+            getImageCount(albumId, albumName, folderName, filter)
+        }
+        imageCount + getVideoCount(albumId, albumName, folderName, filter)
     }
-    private fun getImageCount(albumId: String?, albumName: String?, folderName: String?): Int {
+
+    /** Exact GIF + animated-WebP count. Static WebP candidates are inspected and excluded. */
+    private suspend fun countAnimatedImages(
+        albumId: String?, albumName: String?, folderName: String?, filter: MediaBrowseFilter
+    ): Int {
+        val projection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.MIME_TYPE,
+            MediaStore.Images.Media.VOLUME_NAME,
+            MediaStore.Images.Media.DATE_MODIFIED
+        )
+        val (selection, selectionArgs) = buildSelection(
+            albumId, albumName, folderName, isVideo = false, filter = filter
+        )
+        var count = 0
+        try {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection, selection, selectionArgs, null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.MIME_TYPE)
+                val volumeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.VOLUME_NAME)
+                val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val mime = cursor.getString(mimeCol)
+                    val animatedWebp = if (mime.equals("image/webp", ignoreCase = true)) {
+                        val volume = cursor.getString(volumeCol)
+                        val dateModified = cursor.getLong(dateCol)
+                        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                        isAnimatedWebp(uri, id.toString(), dateModified, volume)
+                    } else false
+                    if (filter.shouldIncludeAnimatedItem(mime, animatedWebp)) count++
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error counting animated images", e)
+        }
+        return count
+    }
+    private fun getImageCount(
+        albumId: String?, albumName: String?, folderName: String?, filter: MediaBrowseFilter?
+    ): Int {
+        if (filter != null && !filter.shouldQueryImages()) return 0
         val projection = arrayOf(MediaStore.Images.Media._ID)
-        val (selection, selectionArgs) = buildSelection(albumId, albumName, folderName, isVideo = false)
+        val (selection, selectionArgs) = buildSelection(
+            albumId, albumName, folderName, isVideo = false, filter = filter
+        )
         return try {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -204,9 +315,14 @@ class MSRepo(private val context: Context) {
             0
         }
     }
-    private fun getVideoCount(albumId: String?, albumName: String?, folderName: String?): Int {
+    private fun getVideoCount(
+        albumId: String?, albumName: String?, folderName: String?, filter: MediaBrowseFilter?
+    ): Int {
+        if (filter != null && !filter.shouldQueryVideos()) return 0
         val projection = arrayOf(MediaStore.Video.Media._ID)
-        val (selection, selectionArgs) = buildSelection(albumId, albumName, folderName, isVideo = true)
+        val (selection, selectionArgs) = buildSelection(
+            albumId, albumName, folderName, isVideo = true, filter = filter
+        )
         return try {
             context.contentResolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -219,34 +335,78 @@ class MSRepo(private val context: Context) {
     }
     // ===== MEDIA LOADING =====
     /**
-     * Load media items for a specific album with optional pagination.
-     * limit = 0 means load all. offset = starting cursor position.
+     * Load media items for a specific album with unified keyset pagination.
+     *
+     * Images and videos live in separate MediaStore tables. We query each with the
+     * same album filter + optional composite cursor (date, id), merge-sort by
+     * DATE_MODIFIED DESC / _ID DESC, then take [limit] items.
+     *
+     * @param limit  page size; 0 means load every matching media row (used for a selected album).
+     * @param beforeDateModified  cursor date (seconds). Null = first page.
+     * @param beforeId  MediaStore _ID string at the cursor; used with date for
+     *                  stable ordering when many items share the same second.
      */
     suspend fun loadMediaForAlbum(
         albumId: String?,
         albumName: String?,
         folderName: String?,
         limit: Int = 0,
-        offset: Int = 0
+        beforeDateModified: Long? = null,
+        beforeId: String? = null,
+        filter: MediaBrowseFilter? = null
     ): List<MediaItems> = withContext(Dispatchers.IO) {
-        val items = mutableListOf<MediaItems>()
-        items.addAll(loadImagesForAlbum(albumId, albumName, folderName, limit, offset))
-        items.addAll(loadVideosForAlbum(albumId, albumName, folderName, limit, offset))
-        items
+        if (limit <= 0) {
+            val items = mutableListOf<MediaItems>()
+            if (filter == null || filter.shouldQueryImages()) {
+                items.addAll(loadImagesForAlbum(
+                    albumId, albumName, folderName, limit = 0,
+                    beforeDateModified = null, beforeId = null, filter = filter
+                ))
+            }
+            if (filter == null || filter.shouldQueryVideos()) {
+                items.addAll(loadVideosForAlbum(
+                    albumId, albumName, folderName, limit = 0,
+                    beforeDateModified = null, beforeId = null, filter = filter
+                ))
+            }
+            return@withContext items.sortedWith(
+                compareByDescending<MediaItems> { it.dateModified }.thenByDescending { it.id }
+            )
+        }
+
+        val fetch = limit + 8
+        val images = if (filter == null || filter.shouldQueryImages()) {
+            loadImagesForAlbum(albumId, albumName, folderName, limit = fetch, beforeDateModified, beforeId, filter)
+        } else emptyList()
+        val videos = if (filter == null || filter.shouldQueryVideos()) {
+            loadVideosForAlbum(albumId, albumName, folderName, limit = fetch, beforeDateModified, beforeId, filter)
+        } else emptyList()
+
+        val merged = ArrayList<MediaItems>(images.size + videos.size)
+        merged.addAll(images)
+        merged.addAll(videos)
+        merged.sortWith(
+            compareByDescending<MediaItems> { it.dateModified }
+                .thenByDescending { it.id }
+        )
+
+        if (merged.size <= limit) merged
+        else merged.subList(0, limit).toList()
     }
     /**
      * Load images for a specific album with pagination support.
-     * FIX: This is a plain fun (not suspend) — detectAnimationType is NOT called here.
-     * Animated WebP is detected lazily in the viewer; GIF is free via MIME type.
+     * Animated WebP is inspected only for the Animated/GIF filter; ordinary
+     * browsing remains lightweight and continues to classify WebP lazily.
      */
      
-    // private fun loadImagesForAlbum(
     private suspend fun loadImagesForAlbum(
         albumId: String?,
         albumName: String?,
         folderName: String?,
         limit: Int = 0,
-        offset: Int = 0
+        beforeDateModified: Long? = null,
+        beforeId: String? = null,
+        filter: MediaBrowseFilter? = null
     ): List<MediaItems> {
         val images = mutableListOf<MediaItems>()
 
@@ -263,13 +423,16 @@ class MSRepo(private val context: Context) {
             MediaStore.Images.Media.VOLUME_NAME,
             MediaStore.Images.Media.MIME_TYPE
         )
-        val (selection, selectionArgs) = buildSelection(albumId, albumName, folderName, isVideo = false)
+        val (selection, selectionArgs) = buildSelection(
+            albumId, albumName, folderName, isVideo = false,
+            beforeDateModified = beforeDateModified, beforeId = beforeId, filter = filter
+        )
 
         try {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection, selection, selectionArgs,
-                "${MediaStore.Images.Media.DATE_MODIFIED} DESC"
+                "${MediaStore.Images.Media.DATE_MODIFIED} DESC, ${MediaStore.Images.Media._ID} DESC"
             )?.use { cursor ->
                 val idCol         = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
                 val nameCol       = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
@@ -282,8 +445,6 @@ class MSRepo(private val context: Context) {
                 val bucketIdCol   = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_ID)
                 val bucketNameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
                 val relPathCol    = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.RELATIVE_PATH)
-
-                if (offset > 0 && !cursor.moveToPosition(offset)) return@use
 
                 var count = 0
                 while (cursor.moveToNext() && (limit == 0 || count < limit)) {
@@ -302,17 +463,25 @@ class MSRepo(private val context: Context) {
                     val uri = ContentUris.withAppendedId(
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id
                     )
-                    // GIF detected free via MIME type.- Animated WebP requires I/O
-                    var type = if (mimeType == "image/gif") {
-                        MediaItems.MediaType.ANIMATED
-                    } else {
-                        MediaItems.MediaType.IMAGE
+                    // GIF is identifiable by MIME. For the Animated Search filter,
+                    // inspect WebP headers and skip static WebP candidates before paging.
+                    val isAnimatedFilter = filter?.type == MediaBrowseFilter.Type.ANIMATED
+                    val type = when {
+                        mimeType.equals("image/gif", ignoreCase = true) -> MediaItems.MediaType.ANIMATED
+                        isAnimatedFilter && mimeType.equals("image/webp", ignoreCase = true) -> {
+                            if (isAnimatedWebp(uri, id.toString(), dateModified, volumeName)) {
+                                MediaItems.MediaType.ANIMATED
+                            } else {
+                                continue
+                            }
+                        }
+                        else -> MediaItems.MediaType.IMAGE
                     }
-                    // Check WebP headers during load
-                  /*  if (type == MediaItems.MediaType.IMAGE && mimeType == "image/webp") {
-                        type = detectAnimationType(uri, mimeType)
-                    }*/
-                    
+                    if (isAnimatedFilter && !filter!!.shouldIncludeAnimatedItem(
+                            mimeType, isAnimatedWebp = type == MediaItems.MediaType.ANIMATED &&
+                                mimeType.equals("image/webp", ignoreCase = true)
+                        )) continue
+
                     images.add(
                         MediaItems.createImage(
                             id           = id.toString(),
@@ -338,14 +507,16 @@ class MSRepo(private val context: Context) {
         return images
     }
     /**
-     * Load videos for a specific album with pagination support.
+     * Load videos for a specific album with keyset pagination support.
      */
     private fun loadVideosForAlbum(
         albumId: String?,
         albumName: String?,
         folderName: String?,
         limit: Int = 0,
-        offset: Int = 0
+        beforeDateModified: Long? = null,
+        beforeId: String? = null,
+        filter: MediaBrowseFilter? = null
     ): List<MediaItems> {
         val videos = mutableListOf<MediaItems>()
 
@@ -363,19 +534,22 @@ class MSRepo(private val context: Context) {
             MediaStore.Video.Media.VOLUME_NAME,
             MediaStore.Video.Media.MIME_TYPE
         )
-        val (selection, selectionArgs) = buildSelection(albumId, albumName, folderName, isVideo = true)
+        val (selection, selectionArgs) = buildSelection(
+            albumId, albumName, folderName, isVideo = true,
+            beforeDateModified = beforeDateModified, beforeId = beforeId, filter = filter
+        )
         
         try {
             context.contentResolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 projection, selection, selectionArgs,
-                "${MediaStore.Video.Media.DATE_MODIFIED} DESC"
+                "${MediaStore.Video.Media.DATE_MODIFIED} DESC, ${MediaStore.Video.Media._ID} DESC"
             )?.use { cursor ->
                 val idCol         = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
                 val nameCol       = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
                 val dateCol       = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
                 val sizeCol       = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
-                val mimeTypeCol   = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.MIME_TYPE)
+                val mimeTypeCol   = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
                 val widthCol      = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
                 val heightCol     = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
                 val durationCol   = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
@@ -383,8 +557,6 @@ class MSRepo(private val context: Context) {
                 val bucketIdCol   = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_ID)
                 val bucketNameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
                 val relPathCol    = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
-
-                if (offset > 0 && !cursor.moveToPosition(offset)) return@use
 
                 var count = 0
                 while (cursor.moveToNext() && (limit == 0 || count < limit)) {
@@ -443,7 +615,10 @@ class MSRepo(private val context: Context) {
         albumId: String?,
         albumName: String?,
         folderName: String?,
-        isVideo: Boolean
+        isVideo: Boolean,
+        beforeDateModified: Long? = null,
+        beforeId: String? = null,
+        filter: MediaBrowseFilter? = null
     ): Pair<String?, Array<String>?> {
         val bucketNameCol = if (isVideo) MediaStore.Video.Media.BUCKET_DISPLAY_NAME
                            else MediaStore.Images.Media.BUCKET_DISPLAY_NAME
@@ -451,17 +626,105 @@ class MSRepo(private val context: Context) {
                               else MediaStore.Images.Media.RELATIVE_PATH
         val bucketIdCol = if (isVideo) MediaStore.Video.Media.BUCKET_ID
                           else MediaStore.Images.Media.BUCKET_ID
-        return when {
-            albumId == "all_media"                -> null to null
-            !albumName.isNullOrEmpty()            -> "$bucketNameCol = ?" to arrayOf(albumName)
-            !folderName.isNullOrEmpty()           -> "$relativePathCol = ?" to arrayOf(folderName)
-            albumId != null                       -> "$bucketIdCol = ?" to arrayOf(albumId)
-            else                                  -> null to null
+        val volumeCol = if (isVideo) MediaStore.Video.Media.VOLUME_NAME
+                        else MediaStore.Images.Media.VOLUME_NAME
+        val dateCol = if (isVideo) MediaStore.Video.Media.DATE_MODIFIED
+                      else MediaStore.Images.Media.DATE_MODIFIED
+        val idCol = if (isVideo) MediaStore.Video.Media._ID
+                    else MediaStore.Images.Media._ID
+
+        val (baseSel, baseArgs) = when {
+            MediaIds.isAllMedia(albumId) -> null to null
+
+            // Stable key: volume|relativePath
+            albumId != null && albumId.contains("|") -> {
+                val parts = albumId.split("|", limit = 2)
+                val volume = parts.getOrNull(0)
+                val path = parts.getOrNull(1)
+                when {
+                    !path.isNullOrBlank() && !volume.isNullOrBlank() ->
+                        "($relativePathCol = ? OR $relativePathCol = ?) AND $volumeCol = ?" to
+                            arrayOf(path, path.removeSuffix("/"), volume)
+                    !path.isNullOrBlank() ->
+                        "($relativePathCol = ? OR $relativePathCol = ?)" to
+                            arrayOf(path, path.removeSuffix("/"))
+                    else -> null to null
+                }
+            }
+
+            // Legacy / fallback key: bucket:{id}
+            albumId != null && albumId.startsWith("bucket:") ->
+                "$bucketIdCol = ?" to arrayOf(albumId.removePrefix("bucket:"))
+
+            // Explicit folder path (from navigation)
+            !folderName.isNullOrEmpty() -> {
+                val normalized = MediaIds.normalizeRelativePath(folderName) ?: folderName
+                "($relativePathCol = ? OR $relativePathCol = ?)" to
+                    arrayOf(normalized, normalized.removeSuffix("/"))
+            }
+
+            // Name-only match (least preferred; can collide across volumes)
+            !albumName.isNullOrEmpty() ->
+                "$bucketNameCol = ?" to arrayOf(albumName)
+
+            // Raw bucket id still accepted for older callers
+            albumId != null ->
+                "$bucketIdCol = ?" to arrayOf(albumId)
+
+            else -> null to null
         }
+
+        // Compose folder, repository-level filter, and keyset cursor predicates.
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (!baseSel.isNullOrBlank()) {
+            clauses += "($baseSel)"
+            args += baseArgs?.toList().orEmpty()
+        }
+        val filterSelection = if (isVideo) filter?.videoSelection() else filter?.imageSelection()
+        if (filterSelection != null) {
+            clauses += "(${filterSelection.clause})"
+            args += filterSelection.args
+        }
+
+        // Composite keyset cursor: (date, id) both descending.
+        //   (date < cursorDate) OR (date = cursorDate AND id < cursorId)
+        if (beforeDateModified != null) {
+            val cursorClause = if (!beforeId.isNullOrBlank()) {
+                "($dateCol < ? OR ($dateCol = ? AND $idCol < ?))"
+            } else {
+                "$dateCol < ?"
+            }
+            clauses += "($cursorClause)"
+            args += if (!beforeId.isNullOrBlank()) {
+                listOf(beforeDateModified.toString(), beforeDateModified.toString(), beforeId)
+            } else {
+                listOf(beforeDateModified.toString())
+            }
+        }
+
+        return clauses.takeIf { it.isNotEmpty() }?.joinToString(" AND ") to
+            args.takeIf { it.isNotEmpty() }?.toTypedArray()
     }
+    /** Cached WebP animation probe shared by GIF-filter loading and counting. */
+    private suspend fun isAnimatedWebp(
+        uri: Uri, id: String, dateModified: Long, volumeName: String?
+    ): Boolean {
+        val scopedKey = "${volumeName.orEmpty()}:$id:$dateModified"
+        if (webpAnimationCache.contains(scopedKey)) {
+            return webpAnimationCache.getBoolean(scopedKey, false)
+        }
+
+        // The legacy key omits volume and can collide across storage volumes;
+        // do not trust it for repository filtering.
+        val animated = detectAnimationType(uri, "image/webp") == MediaItems.MediaType.ANIMATED
+        webpAnimationCache.edit().putBoolean(scopedKey, animated).apply()
+        return animated
+    }
+
     /**
      * Detect if an image is animated (GIF or animated WebP).
-     * Call this LAZILY from the viewer when the user opens an image — not during loading.
+     * Used for the explicit Animated/GIF search filter and lazily by viewer/browsing paths.
      */
     suspend fun detectAnimationType(uri: Uri, mimeType: String?): MediaItems.MediaType =
         withContext(Dispatchers.IO) {
@@ -471,8 +734,13 @@ class MSRepo(private val context: Context) {
                 try {
                     context.contentResolver.openInputStream(uri)?.use { inputStream ->
                         val buffer = ByteArray(30)
-                        val bytesRead = inputStream.read(buffer)
-                        if (bytesRead >= 30) {
+                        var bytesRead = 0
+                        while (bytesRead < buffer.size) {
+                            val read = inputStream.read(buffer, bytesRead, buffer.size - bytesRead)
+                            if (read <= 0) break
+                            bytesRead += read
+                        }
+                        if (bytesRead >= buffer.size) {
                             // RIFF....WEBP header check
                             if (buffer[0] == 'R'.code.toByte() &&
                                 buffer[1] == 'I'.code.toByte() &&

@@ -2,6 +2,7 @@
 .gradle/
 build/
 .acside/
+doc/
 
 # Local configuration file (sdk path, etc)
 local.properties

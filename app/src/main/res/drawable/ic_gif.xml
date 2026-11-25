@@ -1,42 +1,24 @@
-<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
-    android:viewportHeight="24">
-
-    <!-- Outer rim -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="?attr/colorOnSurface"
-        android:strokeWidth="1.6"
-        android:pathData="M12,2.5
-                          A9.5,9.5 0 1,1 11.999,2.5" />
-
-    <!-- Inner hub -->
-    <path
-        android:fillColor="?attr/colorOnSurface"
-        android:pathData="M12,9.5
-                          a2.5,2.5 0 1,0 0.001,0" />
-
-    <!-- Spokes (8) -->
-    <group android:pivotX="12" android:pivotY="12">
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M12,3.2 L12,8.8" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M12,15.2 L12,20.8" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M3.2,12 L8.8,12" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M15.2,12 L20.8,12" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M5.1,5.1 L8.9,8.9" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M15.1,15.1 L18.9,18.9" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M5.1,18.9 L8.9,15.1" />
-        <path android:strokeColor="?attr/colorOnSurface" android:strokeWidth="1.2"
-            android:pathData="M15.1,8.9 L18.9,5.1" />
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <group
+        android:name="part1"
+        android:pivotX="12"
+        android:pivotY="12"
+        android:scaleX="1.5"
+        android:scaleY="1.5">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M11.5,9h1.5v6h-1.5z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M9,9H6c-0.6,0 -1,0.5 -1,1v4c0,0.5 0.4,1 1,1h3c0.6,0 1,-0.5 1,-1v-2H8.5v1.5h-2v-3H10V10C10,9.5 9.6,9 9,9z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M19,10.5l0,-1.5l-4.5,0l0,6l1.5,0l0,-2l2,0l0,-1.5l-2,0l0,-1z" />
     </group>
-
 </vector>

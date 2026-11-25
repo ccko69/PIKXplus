@@ -26,8 +26,8 @@ object Constants {
   const val GESTURE_DEADZONE_BOTTOM = 0.10f
 
   // ===== PAGING / BATCH LOADING =====
-  const val BATCH_SIZE = 200 // Items per batch for PhotosFrg
-  const val PREFETCH_DISTANCE = 40 // Load more when 40 items remaining
+  const val BATCH_SIZE = 500 // Items per batch for PhotosFrg
+  const val PREFETCH_DISTANCE = 60 // Load more when 40 items remaining
 
   // ===== GRID =====
   const val GRID_SPAN_MIN = 2

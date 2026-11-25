@@ -4,12 +4,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
-import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
-import android.view.View
-import android.view.ViewGroup
+import android.view.*
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -19,13 +14,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import com.ccko.pikxplus.R
 import com.ccko.pikxplus.MainActivity
+import com.ccko.pikxplus.R
 import com.ccko.pikxplus.ux.photos.PhotosFrg
-import com.ccko.pikxplus.shared.data.AlbumInfo
 import kotlinx.coroutines.launch
 class AlbumsFrg : Fragment() {
   companion object {
@@ -39,7 +34,10 @@ class AlbumsFrg : Fragment() {
   private var photosFrg: PhotosFrg? = null
   // Toolbar menu state
   private var selectionMode: AlbumsAdpt.SelectionMode = AlbumsAdpt.SelectionMode.NONE
-  private var isGridMode = false
+  /** Phase 2: Grid (large cards) is the default, not list. */
+  private var albumViewMode: AlbumViewMode = AlbumViewMode.GRID
+  private var bookmarkTouchHelper: ItemTouchHelper? = null
+  private var pendingBookmarkOrder: MutableList<String>? = null
   // Compatibility data class – used to bridge with MainActivity's listener.
   data class Album(
     val id: String,
@@ -95,11 +93,10 @@ class AlbumsFrg : Fragment() {
           true
         }
         R.id.action_manage -> {
-          if (selectionMode == AlbumsAdpt.SelectionMode.SELECT) {
-            // In SELECT mode this slot means "Done" — exit selection mode.
-            exitSelectionMode()
-          } else {
-            toggleManageSelectionMode()
+          when (selectionMode) {
+            AlbumsAdpt.SelectionMode.SELECT -> exitSelectionMode()
+            AlbumsAdpt.SelectionMode.REARRANGE -> exitRearrangeMode()
+            AlbumsAdpt.SelectionMode.NONE -> toggleManageSelectionMode()
           }
           true
         }
@@ -170,21 +167,51 @@ class AlbumsFrg : Fragment() {
     ?.setIcon(R.drawable.ic_visibility)
     ?.setTitle(R.string.manage_albums)
   }
+  /** Cycles Grid → Compact → List → Grid and persists the choice. */
   private fun toggleGridListMode() {
-    isGridMode = !isGridMode
-    val toolbar = requireView().findViewById<Toolbar>(R.id.toolbarAlbums)
-    val ryclAlbums = requireView().findViewById<RecyclerView>(R.id.ryclAlbums)
+    albumViewMode = when (albumViewMode) {
+      AlbumViewMode.GRID -> AlbumViewMode.COMPACT
+      AlbumViewMode.COMPACT -> AlbumViewMode.LIST
+      AlbumViewMode.LIST -> AlbumViewMode.GRID
+    }
+    persistAlbumViewMode()
+    applyAlbumViewMode()
+  }
+
+  private fun restoreAlbumViewMode() {
+    val raw = MainActivity.prefs?.getString(AlbumViewMode.PREF_KEY, null)
+    albumViewMode = AlbumViewMode.fromPrefs(raw)
+  }
+
+  private fun persistAlbumViewMode() {
+    MainActivity.prefs?.edit()?.putString(AlbumViewMode.PREF_KEY, albumViewMode.name)?.apply()
+  }
+
+  private fun applyAlbumViewMode() {
+    val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums) ?: return
+    val ryclAlbums = view?.findViewById<RecyclerView>(R.id.ryclAlbums) ?: return
     toolbar.menu?.findItem(R.id.action_grid_list)?.setIcon(
-      if (isGridMode) R.drawable.ic_grid_album else R.drawable.ic_list_album
+      when (albumViewMode) {
+        AlbumViewMode.LIST -> R.drawable.ic_list_album
+        else -> R.drawable.ic_grid_album
+      }
     )
-    if (isGridMode) {
-      val glm = androidx.recyclerview.widget.GridLayoutManager(context, 4)
+    if (albumViewMode.isGridLike) {
+      val span = albumViewMode.spanCountFor(isTabletOrLandscape())
+      val glm = androidx.recyclerview.widget.GridLayoutManager(context, span)
       adapter?.installSpanSizeLookup(glm)
       ryclAlbums.layoutManager = glm
     } else {
       ryclAlbums.layoutManager = LinearLayoutManager(context)
     }
     adapter?.notifyDataSetChanged()
+  }
+
+  private fun isTabletOrLandscape(): Boolean {
+    val metrics = resources.displayMetrics
+    val widthDp = metrics.widthPixels / metrics.density
+    return widthDp >= 600f ||
+      resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   }
   override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
     inflater.inflate(R.menu.menu_albums, menu)
@@ -201,7 +228,7 @@ class AlbumsFrg : Fragment() {
   }
   private fun setupRecyclerView() {
     val ryclAlbums = requireView().findViewById<RecyclerView>(R.id.ryclAlbums)
-    ryclAlbums.layoutManager = LinearLayoutManager(context)
+    restoreAlbumViewMode()
     val newAdapter = AlbumsAdpt(
       onAlbumClick = { albumInfo ->
         listener?.onAlbumSelected(
@@ -218,7 +245,8 @@ class AlbumsFrg : Fragment() {
         // Long press enters selection mode (per user request), it does NOT bookmark.
         enterSelectionMode()
       },
-      isGridMode = { isGridMode }
+      isGridMode = { albumViewMode.isGridLike },
+      viewMode = { albumViewMode }
     )
     // Per-item callbacks for the unified SELECT mode.
     newAdapter.onBookmarkToggle = { albumInfo ->
@@ -228,8 +256,96 @@ class AlbumsFrg : Fragment() {
       viewModel?.toggleHidden(albumInfo.id)
     }
     newAdapter.onIndicatorToggled = { view -> fadeIndicator(view) }
+    newAdapter.onRearrangeClick = {
+      if (selectionMode == AlbumsAdpt.SelectionMode.REARRANGE) {
+        exitRearrangeMode()
+      } else {
+        enterRearrangeMode()
+      }
+    }
     adapter = newAdapter
     ryclAlbums.adapter = adapter
+    attachBookmarkDragHelper(ryclAlbums)
+    applyAlbumViewMode()
+  }
+
+  private fun enterRearrangeMode() {
+    if (selectionMode == AlbumsAdpt.SelectionMode.SELECT) exitSelectionMode()
+    selectionMode = AlbumsAdpt.SelectionMode.REARRANGE
+    adapter?.setSelectionMode(selectionMode)
+    pendingBookmarkOrder = adapter?.bookmarkAlbumPositions()
+      ?.mapNotNull { adapter?.albumIdAt(it) }
+      ?.toMutableList()
+    val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums)
+    toolbar?.menu?.findItem(R.id.action_manage)
+      ?.setIcon(R.drawable.ic_check)
+      ?.setTitle(R.string.done)
+    Toast.makeText(context, "Drag bookmarks to reorder", Toast.LENGTH_SHORT).show()
+  }
+
+  private fun exitRearrangeMode() {
+    pendingBookmarkOrder?.let { order ->
+      if (order.isNotEmpty()) viewModel?.setBookmarkOrder(order)
+    }
+    pendingBookmarkOrder = null
+    selectionMode = AlbumsAdpt.SelectionMode.NONE
+    adapter?.setSelectionMode(selectionMode)
+    val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums)
+    toolbar?.menu?.findItem(R.id.action_manage)
+      ?.setIcon(R.drawable.ic_visibility)
+      ?.setTitle(R.string.manage_albums)
+  }
+
+  private fun attachBookmarkDragHelper(rv: RecyclerView) {
+    bookmarkTouchHelper?.attachToRecyclerView(null)
+    val callback = object : ItemTouchHelper.SimpleCallback(
+      ItemTouchHelper.UP or ItemTouchHelper.DOWN or
+        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
+      0
+    ) {
+      override fun isLongPressDragEnabled(): Boolean =
+        selectionMode == AlbumsAdpt.SelectionMode.REARRANGE
+
+      override fun getMovementFlags(
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder
+      ): Int {
+        if (selectionMode != AlbumsAdpt.SelectionMode.REARRANGE) return 0
+        val pos = viewHolder.bindingAdapterPosition
+        val ad = adapter ?: return 0
+        if (pos !in ad.bookmarkAlbumPositions()) return 0
+        val drag = ItemTouchHelper.UP or ItemTouchHelper.DOWN or
+          ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        return makeMovementFlags(drag, 0)
+      }
+
+      override fun onMove(
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder,
+        target: RecyclerView.ViewHolder
+      ): Boolean {
+        val from = viewHolder.bindingAdapterPosition
+        val to = target.bindingAdapterPosition
+        val ad = adapter ?: return false
+        if (from !in ad.bookmarkAlbumPositions() || to !in ad.bookmarkAlbumPositions()) {
+          return false
+        }
+        if (!ad.swapItems(from, to)) return false
+        // Keep pending order in sync with visual order
+        val order = ad.bookmarkAlbumPositions().mapNotNull { ad.albumIdAt(it) }
+        pendingBookmarkOrder = order.toMutableList()
+        return true
+      }
+
+      override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+      override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+        super.clearView(recyclerView, viewHolder)
+        // Persist when the user drops an item
+        pendingBookmarkOrder?.let { if (it.isNotEmpty()) viewModel?.setBookmarkOrder(it) }
+      }
+    }
+    bookmarkTouchHelper = ItemTouchHelper(callback).also { it.attachToRecyclerView(rv) }
   }
   private fun setupSwipeRefresh() {
     val swipeRefreshAlbums = requireView().findViewById<SwipeRefreshLayout>(R.id.swipeRefreshAlbums)
@@ -242,7 +358,7 @@ class AlbumsFrg : Fragment() {
       R.color.clr_Prim
     )
     // Disable SwipeRefreshLayout when toolbar is expanded/collapsed
-    swipeRefreshAlbums.setEnabled(false)
+    swipeRefreshAlbums.setEnabled(true)
   }
   private fun observeViewModel() {
     val vm = viewModel ?: return
@@ -295,11 +411,14 @@ class AlbumsFrg : Fragment() {
       Environment.DIRECTORY_DCIM,
       Environment.DIRECTORY_PICTURES,
       Environment.DIRECTORY_MOVIES,
-      Environment.DIRECTORY_DOWNLOADS
+      Environment.DIRECTORY_DOWNLOADS,
+      // Environment.getExternalStorageDirectory()
     )
     val paths = roots.mapNotNull { dir ->
-      val f = Environment.getExternalStoragePublicDirectory(dir)
-      if (f.exists()) f.absolutePath else null
+      // val f = Environment.getExternalStoragePublicDirectory(dir)
+      // if (f.exists()) f.absolutePath else null
+      val f = Environment.getExternalStorageDirectory()
+      if (f.exists()) f.getAbsolutePath() else null
     }
     if (paths.isEmpty()) return
     try {

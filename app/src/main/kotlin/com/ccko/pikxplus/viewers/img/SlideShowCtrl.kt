@@ -20,10 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 class SlideShowCtrl(
   private val viewPager: ViewPager2,
   private val settings: ImgSetDlg,
-  private val adapter: VpAdpt,
   private val viewModel: ImgVM,
   private val activity: Activity?,
   private val prefs: SharedPreferences,
+  private val adapter: VpAdpt,
   private val uiCallback: UiCallback
 ) {
   interface UiCallback {
@@ -72,7 +72,8 @@ class SlideShowCtrl(
         view.animate().cancel() // Cancel any ongoing animations
         view.animate()
         .alpha(0f)
-        .setDuration(600)
+        .setDuration(1000)
+        .setInterpolator(AccelerateInterpolator())
         .withEndAction {
           loadNext.run() // Switch item while invisible
           view.alpha = 0f
@@ -80,9 +81,9 @@ class SlideShowCtrl(
           view.post {
             view.animate()
             .alpha(1f)
-            .setDuration(800)
+            .setDuration(1000)
             // .setDuration(duration / 2)
-            .setInterpolator(AccelerateInterpolator())
+            .setInterpolator(DecelerateInterpolator())
             .start()
           }
         }
@@ -94,7 +95,8 @@ class SlideShowCtrl(
         val slideDistance = view.width.toFloat()
         view.animate()
         .translationX(-slideDistance)
-        .setDuration(duration / 2)
+        .setDuration(200)
+        // .setDuration(duration / 2)
         .setInterpolator(AccelerateInterpolator())
         .withEndAction {
           loadNext.run() // Switch item while off-screen
@@ -102,7 +104,7 @@ class SlideShowCtrl(
           view.post {
             view.animate()
             .translationX(0f) // Slide back to center
-            .setDuration(duration / 2)
+            .setDuration(200)
             .setInterpolator(AccelerateInterpolator())
             .start()
           }
@@ -117,7 +119,7 @@ class SlideShowCtrl(
         view.animate()
         .scaleX(targetFillScale)
         .scaleY(targetFillScale)
-        .setInterpolator(DecelerateInterpolator())
+        .setInterpolator(AccelerateInterpolator())
         // .setDuration(300)
         .setDuration(duration - (duration))
         .withEndAction {
@@ -142,11 +144,11 @@ class SlideShowCtrl(
       fun combinedTransition(view: View, loadNext: Runnable, duration: Long) {
         view.animate().cancel()
         val targetFillScale = 1.4f
-        // val adapter = VpAdpt()
-        // var targetFill = adapter.getFillScale()
         view.animate()
         .alpha(0f)
-        .setDuration(300)
+        .scaleX(targetFillScale)
+        .scaleY(targetFillScale)
+        .setDuration(duration - (duration))
         // .setDuration(duration / 2)
         .setInterpolator(AccelerateInterpolator())
         .withEndAction {
@@ -161,8 +163,8 @@ class SlideShowCtrl(
             .alpha(1f)
             .scaleX(targetFillScale)
             .scaleY(targetFillScale)
-            .setDuration(duration)
-            .setInterpolator(AccelerateInterpolator())
+            .setDuration(duration + (duration))
+            .setInterpolator(DecelerateInterpolator())
             .start()
           }
         }
@@ -187,8 +189,7 @@ class SlideShowCtrl(
   )
   var isRunning: Boolean = false
   private set
-  var isRotated: Boolean = false
-  private set
+  // Removed isRotated global state
   var isAutoRotateEnable: Boolean = true
   private set
   var isRotateSideRight: Boolean = true
@@ -233,7 +234,7 @@ class SlideShowCtrl(
     uiCallback.onSlideShowStopped()
   }
   private fun showNextImageWithTransition() {
-    val totalCount = viewModel.mediaList.value.size ?: 0
+    val totalCount = viewModel.mediaList.value?.size ?: 0
     if (totalCount == 0) {
       stop()
       return
@@ -247,6 +248,7 @@ class SlideShowCtrl(
         return
       }
     }
+    // Reset viewPager transforms before transition
     viewPager.apply {
       scaleX = 1f
       scaleY = 1f
@@ -254,37 +256,31 @@ class SlideShowCtrl(
       translationY = 0f
       alpha = 1f
     }
-    // FIXED: Use "slideshow_delay" to match ImgFrg, and removed the 2000ms cap
     val savedDelay = prefs.getInt("slideshow_delay", 5)
     val animDuration = savedDelay * 1000L
-    // val animDuration = (savedDelay * 1000L).coerceAtMost(4000L)
     val page = adapter.getZoomablePageAt(nextPosition)
     val item = viewModel.mediaList.value?.getOrNull(nextPosition)
-    viewPager.post {
+    // Prepare the NEXT page's state BEFORE the transition starts
+    if (page is ImageViewZoomablePage && item != null) {
       val rotateSide = if (settings.slideshowAutoRotateDirection == "right") 90f else -90f
-      val rotateDeg = page?.getRotationDegrees()
-      if (page is ImageViewZoomablePage && item != null) {
-        if (settings.slideshowAutoRotateEnabled && isRotated == false && item.width > item.height) {
-          page.rotateBy(rotateSide)
-          if (settings.slideshowAutoMirrorEnabled) { page.mirrorHorizontal(true); page.mirrorVertical(true) }
-          page.resetToFit(false)
-          isRotated = true
-        } else {
-          page.rotateBy(0f)
-          if (settings.slideshowAutoMirrorEnabled) { page.mirrorHorizontal(true); page.mirrorVertical(true) }
-          page.resetToFit(false)
-          isRotated = false
-        }
+      if (settings.slideshowAutoRotateEnabled && item.width > item.height) {
+        // Absolute rotation: Target - Current
+        val currentRot = page.getRotationDegrees()
+        page.rotateBy(rotateSide - currentRot)
+      } else {
+        // Reset to 0
+        val currentRot = page.getRotationDegrees()
+        page.rotateBy(0f - currentRot)
       }
+      if (settings.slideshowAutoMirrorEnabled) {
+        page.mirrorHorizontal(true)
+        page.mirrorVertical(true)
+      } else {/*...*/}
+      page.resetToFit(false)
     }
     val loadNextAndReset = Runnable {
       viewPager.currentItem = nextPosition
-      if (isRotated) {
-        isRotated = false
-        page?.rotateBy(0f)
-      }
     }
-    // when (settings.slideshowAnimation) {
     when (currentTransition) {
       TransitionType.FADE -> SlideShow.fadeTransition(viewPager, loadNextAndReset, animDuration)
       TransitionType.SLIDE -> SlideShow.slideTransition(viewPager, loadNextAndReset, animDuration)

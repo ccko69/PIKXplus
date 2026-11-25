@@ -29,12 +29,16 @@ fun PhotosFrg.setupFastScrollerUi(recyclerView: RecyclerView) {
     val density = recyclerView.resources.displayMetrics.density
     
     val trackDrawable = GradientDrawable().apply {
-        setColor(Color.TRANSPARENT) // Track — transparent
-        setSize(0, 1)               // 0 width = invisible; height just needs to be >= 0
+        // setColor(Color.TRANSPARENT) // Track — transparent
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = 8f * density
+        setColor(Color.argb(140, 180, 180, 180))
+        setSize((7 * density).toInt(), 1)
+        // setSize(0, 1)               // 0 width = invisible; height just needs to be >= 0
     }
     val animHelper = object : DefaultAnimationHelper(recyclerView) {
         override fun isScrollbarAutoHideEnabled() = true
-        override fun getScrollbarAutoHideDelayMillis() = 5000 // Auto-hide delay - ms
+        override fun getScrollbarAutoHideDelayMillis() = 7000 // Auto-hide delay - ms
     }
     val thumbDrawable = GradientDrawable().apply {
         // Note: Discarded ContextCompat.getDrawable call removed to prevent memory waste
@@ -45,7 +49,7 @@ fun PhotosFrg.setupFastScrollerUi(recyclerView: RecyclerView) {
     }
     FastScrollerBuilder(recyclerView)
         .useDefaultStyle()
-        .setPadding(0, 0, 8, 0)
+        .setPadding(0, 8, 12, 8)
         .setTrackDrawable(trackDrawable)
         .setThumbDrawable(thumbDrawable)
         // .setAnimationHelper(animHelper) // Uncomment if custom animation helper is desired
@@ -75,18 +79,20 @@ fun PhotosFrg.initHeaderUi(
     collapsingToolbar.title = name ?: "Album"
     if (mediaList.isNotEmpty()) {
         val firstItem = mediaList.first()
-        Glide.with(context)
-            .load(firstItem.uri)
-            .frame(200)
-            .centerCrop()
-            .optionalFitCenter()
-            .optionalCenterInside()
-            .useAnimationPool(true)
+        val headerRequest = Glide.with(context).load(firstItem.uri)
+        if (firstItem.isVideo()) headerRequest.frame(0)
+        headerRequest
             .dontAnimate()
             .override(800, 800)
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-            .placeholder(R.drawable.ic_broken_image)
-            .encodeQuality(50)
+            .fitCenter()
+            // .optionalCenterInside()
+            .centerCrop()
+            // .optionalFitCenter()
+            // .thumbnail(0.1f)
+            .useAnimationPool(true)
+            .encodeQuality(60)
+            .placeholder(R.drawable.thumbnail_placeholder)
             .into(headerImage)
     } else {
         headerImage.setImageResource(R.drawable.ic_broken_image)

@@ -5,11 +5,15 @@
     android:layout_height="wrap_content"
     android:layout_width="match_parent"
     android:fitsSystemWindows="false"
+    android:clipChildren="true"
+    android:clipToPadding="true"
     android:id="@+id/photoHeader">
+    <!-- centerCrop fills the header; parallax only translates within overflow so edges never reveal empty space -->
     <ImageView
         android:layout_height="350dp"
         android:layout_width="match_parent"
-        android:scaleType="centerCrop"
+        android:adjustViewBounds="false"
+        android:scaleType="matrix"
         android:id="@+id/headerImage"/>
     <TextView
         android:layout_height="80dp"

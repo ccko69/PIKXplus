@@ -2,8 +2,11 @@ package com.ccko.pikxplus.ux.settings
 object PrefKeys {
   // ===== Image =====
   const val IMG_MAX_BRIGHTNESS = "img_max_brightness"
-  // const val IMG_DETAILED_INFO = "img_detailed_info"
-  const val IMG_COLOR_ADJUST = "img_color_adjust"
+  const val IMG_COLOR_ADJUST   = "img_color_adjust"
+  const val IMG_ADJ_BRIGHTNESS = "img_adj_brightness"
+  const val IMG_ADJ_CONTRAST   = "img_adj_contrast"
+  const val IMG_ADJ_SATURATION = "img_adj_saturation"
+  
   const val IMG_HOTSPOT = "img_hotspot"
   const val IMG_HEADER = "img_header"
   const val IMG_PARALLAX = "img_parallax"

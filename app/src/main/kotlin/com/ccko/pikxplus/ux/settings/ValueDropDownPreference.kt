@@ -1,3 +1,4 @@
+@file:Suppress("kt.usePropertyAccess")
 package com.ccko.pikxplus.ux.settings
 import android.content.Context
 import android.content.res.TypedArray
@@ -12,6 +13,7 @@ import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.ListPopupWindow
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import com.ccko.pikxplus.R
@@ -33,6 +35,16 @@ class ValueDropDownPreference @JvmOverloads constructor(
     entryValues = a.getTextArray(androidx.preference.R.styleable.ListPreference_entryValues)
     a.recycle()
   }
+     /*
+  init {
+    // Inject our reusable widget layout (value + arrow) into the right side of the row
+    widgetLayoutResource = R.layout.preference_widget_dropdown_value
+    // Read entries and entryValues from XML attributes
+    val a = context.obtainStyledAttributes(attrs, com.ccko.pikxplus.R.styleable.ListPreference)
+    entries = a.getTextArray(com.ccko.pikxplus.R.styleable.ListPreference_entries)
+    entryValues = a.getTextArray(com.ccko.pikxplus.R.styleable.ListPreference_entryValues)
+    a.recycle()
+  }*/
   override fun onGetDefaultValue(a: TypedArray, index: Int): Any? {
     return a.getString(index)
   }
@@ -68,6 +80,7 @@ class ValueDropDownPreference @JvmOverloads constructor(
     // Rounded corners background
     val bg = GradientDrawable().apply {
       setColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.WHITE))
+      // setColor(MaterialColors.getColor(context, Color.BLACK, Color.WHITE))
       cornerRadius = 16f * context.resources.displayMetrics.density
     }
     popup.setBackgroundDrawable(bg)
@@ -88,13 +101,13 @@ class ValueDropDownPreference @JvmOverloads constructor(
     return if (index >= 0) entries?.getOrNull(index) else null
   }
   /**
-     * Custom adapter that inflates the dropdown items and shows a checkmark 
-     * next to the currently selected item.
-     * 
-     * Note: We use BaseAdapter instead of ArrayAdapter because ArrayAdapter's default 
-     * getView() expects the root layout to be a TextView, which causes a 
-     * ClassCastException when using a custom LinearLayout layout.
-     */
+   * Custom adapter that inflates the dropdown items and shows a checkmark 
+   * next to the currently selected item.
+   * 
+   * Note: We use BaseAdapter instead of ArrayAdapter because ArrayAdapter's default 
+   * getView() expects the root layout to be a TextView, which causes a 
+   * ClassCastException when using a custom LinearLayout layout.
+   */
   private inner class CheckmarkAdapter(
     private val items: Array<CharSequence>
   ) : BaseAdapter() {

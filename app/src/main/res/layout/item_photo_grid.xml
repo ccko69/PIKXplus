@@ -1,66 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Grid mode: forced 1:1 square cells. Width comes from the grid column. -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_height="120dp"
+    android:id="@+id/photoContainer"
     android:layout_width="match_parent"
-    android:clickable="true"
+    android:layout_height="wrap_content"
     android:layout_margin="1dp"
-    app:cardElevation="2dp"
-    app:cardBackgroundColor="#CC161616"
-    app:cardCornerRadius="0dp"
+    android:clickable="true"
     android:focusable="true"
-    android:id="@+id/photoContainer">
+    app:cardBackgroundColor="@color/surface_card"
+    app:cardCornerRadius="0dp"
+    app:cardElevation="0dp">
     <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_height="match_parent"
-        android:layout_width="match_parent">
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
         <ImageView
-            android:layout_height="0dp"
+            android:id="@+id/photoThumbnail"
             android:layout_width="0dp"
+            android:layout_height="0dp"
             android:scaleType="centerCrop"
+            android:contentDescription="@null"
+            app:layout_constraintDimensionRatio="1:1"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent"
-            android:id="@+id/photoThumbnail"/> <!-- app:layout_constraintDimensionRatio="1:1" this is wrong, the material card's Ratio should be 1:1 not just the thumbnail -->
+            app:layout_constraintEnd_toEndOf="parent" />
         <TextView
-            android:layout_height="wrap_content"
+            android:id="@+id/videoDuration"
             android:layout_width="wrap_content"
-            android:visibility="gone"
-            android:textSize="11sp"
-            android:textColor="@color/white"
-            app:layout_constraintBottom_toBottomOf="parent"
+            android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_marginBottom="4dp"
-            app:layout_constraintStart_toStartOf="parent"
+            android:textSize="11sp"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            android:visibility="gone"
             style="@style/DrkShdwR3x1y1"
-            android:id="@+id/videoDuration"
-            android:textStyle="bold"/>
+            app:layout_constraintBottom_toBottomOf="@id/photoThumbnail"
+            app:layout_constraintStart_toStartOf="parent" />
         <ImageView
-            android:layout_height="18dp"
+            android:id="@+id/formatIcon"
             android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="2dp"
             android:layout_marginBottom="2dp"
             android:visibility="gone"
-            android:layout_marginEnd="2dp"
             app:tint="@color/white"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent"
-            android:id="@+id/formatIcon"/>
+            app:layout_constraintBottom_toBottomOf="@id/photoThumbnail" />
         <TextView
-            android:layout_height="0dp"
+            android:id="@+id/photoTitle"
             android:layout_width="0dp"
-            android:visibility="gone"
-            android:id="@+id/photoTitle"/>
+            android:layout_height="0dp"
+            android:visibility="gone" />
         <TextView
-            android:layout_height="0dp"
+            android:id="@+id/photoDetails"
             android:layout_width="0dp"
-            android:visibility="gone"
-            android:id="@+id/photoDetails"/>
+            android:layout_height="0dp"
+            android:visibility="gone" />
         <View
             android:id="@+id/highlightOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="#CC900020"
-            android:visibility="gone"/>
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="@color/highlight_overlay"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="@id/photoThumbnail"
+            app:layout_constraintBottom_toBottomOf="@id/photoThumbnail"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

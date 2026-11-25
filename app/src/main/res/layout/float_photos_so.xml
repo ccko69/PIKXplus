@@ -40,7 +40,7 @@
             android:layout_weight="1"
             android:layout_gravity="center_vertical"
             android:id="@+id/txt_date"
-            android:text="Date" />
+            android:text="Date modified" />
         <ImageView
             android:layout_height="36dp"
             android:layout_width="18dp"
@@ -67,5 +67,46 @@
             android:src="@drawable/ic_arrow_down"
             style="@style/SoArw"
             android:id="@+id/arrow_size" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        style="@style/SoRow"
+        android:id="@+id/btnSo_random">
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            style="@style/SoTxt"
+            android:layout_weight="1"
+            android:layout_gravity="center_vertical"
+            android:id="@+id/txt_random"
+            android:text="Random" />
+        <ImageView
+            android:layout_height="36dp"
+            android:layout_width="24dp"
+            android:src="@drawable/ic_check"
+            style="@style/SoArw"
+            android:id="@+id/check_random"
+            android:alpha="0" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/row_scope_album"
+        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:visibility="gone">
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            style="@style/SoTxt"
+            android:text="For this album only" />
+        <CheckBox
+            android:id="@+id/chk_scope_album"
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:buttonTint="@color/clr_Prim" />
     </LinearLayout>
 </LinearLayout>

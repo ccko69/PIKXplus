@@ -19,11 +19,14 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.MarginPageTransformer
 import androidx.viewpager2.widget.ViewPager2
 import com.ccko.pikxplus.MainActivity
+import com.ccko.pikxplus.viewers.ViewerHost
 import com.ccko.pikxplus.R
 import com.ccko.pikxplus.shared.SharedVM
+import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.utils.FloatMenu
 import com.ccko.pikxplus.shared.utils.FloatWin
 import com.ccko.pikxplus.shared.utils.MediaDeletionHelper
+import com.ccko.pikxplus.shared.utils.MediaOpsHelper
 import com.ccko.pikxplus.shared.utils.MediaItemz
 import com.ccko.pikxplus.ux.photos.PhotosAdpt
 import com.ccko.pikxplus.ux.settings.ImgSetDlg
@@ -35,14 +38,12 @@ import com.ccko.pikxplus.viewers.img.SlideShowCtrl
 import com.ccko.pikxplus.viewers.img.VpAdpt
 import com.ccko.pikxplus.viewers.vid.VidFrg
 import com.google.android.material.button.MaterialButton
-import com.ccko.pikxplus.shared.utils.ImgClrAdjst
 import com.helper.ImageMatrixController
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 /**
  * Image Viewer Fragment (ImgFrg).
  * Full-screen pager for images and videos. Uses ViewPager2 + SubsamplingScaleImageView.
- *
  * FIX: Adapter was recreated from scratch inside the mediaList flow observer, which resets
  *      ViewPager2 to position 0 on every emission. Adapter is now created ONCE in
  *      loadMediaFromArguments(). The flow observer calls adapter.submitList() on deletion.
@@ -72,6 +73,9 @@ class ImgFrg : Fragment() {
   private lateinit var btnRotateR:     ImageButton
   private lateinit var btnMirrorH:     ImageButton
   private lateinit var btnMirrorV:     ImageButton
+  private lateinit var btnDel:         ImageButton
+  private lateinit var btnInfo:        ImageButton
+  private lateinit var btnSlideshow:   ImageButton
   private lateinit var btnOrientation: ImageButton
   private lateinit var btnEnhance:     ImageButton
   private lateinit var btnRotateL:     ImageButton
@@ -81,7 +85,6 @@ class ImgFrg : Fragment() {
   private var stripAdapter:   PhotosAdpt? = null
   private var gestureHandler: ImgGstHandler? = null
   private var matrixCtrl: ImageMatrixController? = null
-  private var colorAdjuster: ImgClrAdjst? = null
   private var playOverlay:           View? = null
   private var playButtonOverlayView: View? = null
   // ===== VIEW MODELS, SHARED VM, ADAPTER, GESTURE, SLIDESHOW =====
@@ -92,12 +95,13 @@ class ImgFrg : Fragment() {
   // private lateinit var activityRef:        MainActivity
   private lateinit var fabMenu:            FloatMenu
   private lateinit var deletionHelper:     MediaDeletionHelper
+  private lateinit var opsHelper:          MediaOpsHelper
   private lateinit var treePickerLauncher: ActivityResultLauncher<Uri?>
   private lateinit var slideshow:          SlideShowCtrl
   // ===== STATE =====
   private var isUiVisible = true
   private var isInfoVisible = false
-  private var isEnhanced = false 
+  private var isEnhanced = false
   // var isMaxBrightness: Boolean = true; private set
   var isSlideshowAutoRotateDirection = "right"; // private set
   var brightness = -1.0f
@@ -121,41 +125,61 @@ class ImgFrg : Fragment() {
   }
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
+    MainActivity.initPrefs(requireContext())
     viewerViewModel = ViewModelProvider(requireActivity())[ImgVM::class.java]
     sharedViewModel = ViewModelProvider(requireActivity())[SharedVM::class.java]
-    repo = (activity as? MainActivity)?.settingsRepo ?: throw IllegalStateException("Repo not found")
+    repo = com.ccko.pikxplus.ux.settings.SetRepo(requireContext().applicationContext)
     deletionHelper = MediaDeletionHelper(
       context = requireContext(),
       treePickerLauncher = treePickerLauncher,
       onAllDeletionsComplete = { deletedCount, failedCount ->
-        // Update UI accordingly
         if (deletedCount > 0) {
           val index = viewerViewModel.currentIndex.value
-          viewerViewModel.deleteCurrentItem()   // adjust list
+          viewerViewModel.deleteCurrentItem()
           sharedViewModel.notifyItemDeleted(index)
+          // Immediate chrome update (index / name / pager) without waiting for a swipe
+          val newIndex = viewerViewModel.currentIndex.value
+          if (viewerViewModel.mediaList.value.isEmpty()) {
+            activity?.finish() ?: activity?.onBackPressedDispatcher?.onBackPressed()
+          } else {
+            viewPagerImg.setCurrentItem(newIndex, false)
+            adapter?.setCurrentPosition(newIndex)
+            stripAdapter?.setCurrentViewingIndex(newIndex)
+            stripRecycler.post { scrollStripToCenter(newIndex, animate = false) }
+            updateUiForCurrentItem()
+            updateIndexDisplay()
+            sharedViewModel.updateViewingPosition(
+              newIndex,
+              viewerViewModel.getCurrentMedia()?.uri?.toString()
+            )
+          }
         }
         if (failedCount > 0) {
           Toast.makeText(context, "Failed to delete $failedCount file(s)", Toast.LENGTH_SHORT).show()
         } else if (deletedCount > 0) {
           Toast.makeText(context, "Deleted successfully", Toast.LENGTH_SHORT).show()
         }
+      },
+      scope = viewLifecycleOwner.lifecycleScope
+    )
+    opsHelper = MediaOpsHelper(
+      context = requireContext(),
+      scope = viewLifecycleOwner.lifecycleScope,
+      onRefreshNeeded = {
+        sharedViewModel.bumpLibraryEpoch()
       }
     )
     initializeViews(view)
-    // viewerViewModel = ViewModelProvider(requireActivity())[ImgVM::class.java]
-    // sharedViewModel = ViewModelProvider(requireActivity())[SharedVM::class.java]
-    // repo = (activity as? MainActivity)?.settingsRepo ?: throw IllegalStateException("Repo not found")
-    
     imgSetDlg = ImgSetDlg(repo, viewLifecycleOwner, requireActivity())
     imgSetDlg.bindHotspotViews(leftHotspot, rightHotspot)
-    imgSetDlg.observe()
-    
     setupGestureHandler()
     setupViewPager()
     setupStrip()
     setupUiListeners()
     loadMediaFromArguments()
     observeViewModel()
+    imgSetDlg.seedFromPrefs()
+    imgSetDlg.observe()
     initFabMenu(view)
     hideUiElements()
     initSlideShow()
@@ -165,7 +189,7 @@ class ImgFrg : Fragment() {
     hideUiElements()
   }
   override fun onPause() {
-    (activity as? MainActivity)?.toggleOrientationReset()
+    (activity as? ViewerHost)?.resetViewerOrientation()
     super.onPause()
     imgSetDlg.applyMaxBrightness(false)
     stopSlideShow()
@@ -175,14 +199,15 @@ class ImgFrg : Fragment() {
     // SAVE FloatMenu in Prefs
     fabMenu.let {
       val pos = it.getAbsolutePosition()
-      MainActivity.prefs.edit()
+      appPrefs().edit()
       .putInt("fab_x", pos.x)
       .putInt("fab_y", pos.y)
       .apply()
     }
   }
   override fun onDestroyView() {
-    (activity as? MainActivity)?.toggleOrientationReset()
+    (activity as? ViewerHost)?.resetViewerOrientation()
+    viewerViewModel.stopPrefetch()
     super.onDestroyView()
     sharedViewModel.clearViewingPosition()
     floatWin?.dismiss()
@@ -211,6 +236,9 @@ class ImgFrg : Fragment() {
     btnRotateL = view.findViewById(R.id.btnRotateL)
     btnMirrorH = view.findViewById(R.id.btnMirrorH)
     btnMirrorV = view.findViewById(R.id.btnMirrorV)
+    btnDel = view.findViewById(R.id.btnDel)
+    btnInfo = view.findViewById(R.id.btnInfo)
+    btnSlideshow = view.findViewById(R.id.btnSlideshow)
     btnOrientation = view.findViewById(R.id.btnOrientation)
     btnEnhance = view.findViewById(R.id.btnEnhance)
     stripRecycler = view.findViewById(R.id.stripRecycler)
@@ -247,6 +275,8 @@ class ImgFrg : Fragment() {
     page?.resetToFit(false)
     gestureHandler?.setCurrentPage(page, isSsiv)
     viewerViewModel.navigateToIndex(position)
+    // Stage C: pull the next page when the user nears the end of the loaded list
+    viewerViewModel.ensurePagesAround(position)
     sharedViewModel.updateViewingPosition(
       index = position,
       uri = viewerViewModel.getCurrentMedia()?.uri?.toString()
@@ -290,14 +320,12 @@ class ImgFrg : Fragment() {
       }
       override fun onRequestClose() {
         animateCloseViewer()
-     
       }
     }
   }
   private fun setupUiListeners() {
     backButton.setOnClickListener {
-      (activity as? MainActivity)?.onBackPressedDispatcher?.onBackPressed() // (activity as? MainActivity)?.onBackPressed()
-
+      activity?.onBackPressedDispatcher?.onBackPressed()
     }
     leftHotspot.setOnClickListener { prevImage() }
     rightHotspot.setOnClickListener { nextImage() }
@@ -310,8 +338,9 @@ class ImgFrg : Fragment() {
       viewerViewModel.mediaList.collectLatest { mediaList ->
         adapter?.submitList(mediaList)
         stripAdapter?.submitListAdpt(mediaList)
+        updateIndexDisplay()
         if (mediaList.isEmpty()) {
-          (activity as? MainActivity)?.onBackPressedDispatcher?.onBackPressed()
+          activity?.finish() ?: activity?.onBackPressedDispatcher?.onBackPressed()
         }
       }
     }
@@ -321,11 +350,9 @@ class ImgFrg : Fragment() {
         viewerViewModel.saveState()
       }
     }
-    // lifecycleScope.launch {
-    // viewerViewModel.isVideoMode.collectLatest { isVideo ->
-    // if (isVideo) showPlayButtonOverlay() else hidePlayButtonOverlay()
-    // }
-    // }
+    lifecycleScope.launch {
+      viewerViewModel.totalCount.collectLatest { _ -> updateIndexDisplay() }
+    }
   }
   // ===== DATA LOADING =====
   @Suppress("DEPRECATION")
@@ -334,17 +361,19 @@ class ImgFrg : Fragment() {
     val mediaList = viewerViewModel.mediaList.value
     if (mediaList.isEmpty()) {
       Toast.makeText(context, "No media to display", Toast.LENGTH_SHORT).show()
-      (activity as? MainActivity)?.onBackPressedDispatcher?.onBackPressed()
+      activity?.onBackPressedDispatcher?.onBackPressed()
       return
     }
     // The list is already inside viewerViewModel; just ensure the correct index
     viewerViewModel.navigateToIndex(initialIndex)
-    adapter = VpAdpt(
+    val adpt = VpAdpt(
       mediaList = mediaList,
       imageTouchListener = gestureHandler,
       onImageReady = { /* optional: if you need it */ }
     )
-    viewPagerImg.adapter = adapter
+    adapter = adpt
+    viewPagerImg.adapter = adpt
+    imgSetDlg.bindVpAdpt(adpt)
     viewPagerImg.setCurrentItem(initialIndex, false)
     sharedViewModel.setCurrentViewingIndex(initialIndex)
     sharedViewModel.updateViewingPosition(
@@ -368,33 +397,28 @@ class ImgFrg : Fragment() {
     viewerViewModel.preloadNearbyImages()
   }
   private fun updateIndexDisplay() {
-    val total = viewerViewModel.mediaList.value.size
-    val current = viewerViewModel.currentIndex.value + 1
+    // Prefer MediaStore total so "3 / 1847" is correct before all pages are loaded
+    val loaded = viewerViewModel.mediaList.value.size
+    val albumTotal = viewerViewModel.totalCount.value
+    val total = maxOf(albumTotal, loaded).coerceAtLeast(1)
+    val current = (viewerViewModel.currentIndex.value + 1).coerceIn(1, total)
     imageIndexText.text = "$current / $total"
   }
   // ===== UI VISIBILITY =====
   private fun toggleAutoEnhance() {
     val adjuster = adapter?.getZoomablePageAt(viewPagerImg.currentItem)
-    // isEnhanced = MainActivity.prefs.getBoolean(PREF_KEY_AUTO_ENHANCE, false)
     isEnhanced = !isEnhanced
     if (isEnhanced) {
       adjuster?.autoEnhance()
     } else {
       adjuster?.reset()
     }
-    // MainActivity.prefs.edit()
-    // .putBoolean(PREF_KEY_AUTO_ENHANCE, isEnhanced)
-    // .apply()
   }
-  
-  // fun setMaxBrightness(enable: Boolean){
-  //   isMaxBrightness = enable
-  // }
   private fun toggleUiVisibility() {
     if (slideshow.isRunning) return
     if (isUiVisible) {
       hideUiElements()
-      (activity as? MainActivity)?.setViewerMode(true)
+      (activity as? ViewerHost)?.setViewerSystemBarsVisible(false)
       if (fabMenu.isExpandedNow) {
         fabMenu.toggle()
       } else {
@@ -402,18 +426,19 @@ class ImgFrg : Fragment() {
       }
     } else {
       showUiElements()
+      (activity as? ViewerHost)?.setViewerSystemBarsVisible(true)
       fabMenu.setVisible(true, 0.4f)
     }
   }
   private fun hideUiElements() {
     topBar.animate()
-    .alpha(0f)
+    .alpha(1f)
     .translationY(-topBar.height.toFloat())
     .setInterpolator(AccelerateInterpolator())
     .setDuration(600)
     .start()
     bottomBar.animate()
-    .alpha(0f)
+    .alpha(1f)
     .translationY(bottomBar.height.toFloat())
     .setInterpolator(AccelerateInterpolator())
     .setDuration(600)
@@ -427,13 +452,15 @@ class ImgFrg : Fragment() {
   private fun showUiElements() {
     topBar.animate()
     .alpha(1f)
-    .translationY(0f)
+   .translationY(0f)
+    // .translationY(topBar.height.toFloat())
     .setInterpolator(AccelerateInterpolator())
     .setDuration(600)
     .start()
     bottomBar.animate()
     .alpha(1f)
     .translationY(0f)
+    // .translationY(-bottomBar.height.toFloat())
     .setInterpolator(AccelerateInterpolator())
     .setDuration(600)
     .withEndAction {
@@ -445,25 +472,37 @@ class ImgFrg : Fragment() {
   }
   private fun animateCloseViewer() {
     if (!::viewPagerImg.isInitialized) {
-      (activity as? MainActivity)?.onBackPressedDispatcher?.onBackPressed()
+      activity?.onBackPressedDispatcher?.onBackPressed()
       return
     }
     viewPagerImg.animate()
+    .alpha(1f)
     .translationY(viewPagerImg.height.toFloat())
     .setDuration(500)
-    .withEndAction { (activity as? MainActivity)?.onBackPressedDispatcher?.onBackPressed() }
+    .withEndAction { activity?.onBackPressedDispatcher?.onBackPressed() }
     .start()
   }
   // ===== floating button's Items =====
+
+  /** Prefs without requiring MainActivity to have been launched. */
+  // private fun appPrefs() : android.content.SharedPreferences = appPrefs() or (requireContext()))
+  private fun appPrefs(): android.content.SharedPreferences {
+    return MainActivity.prefsOr(requireContext())
+  }
+
   private fun initFabMenu(root: View) {
     val container = root.findViewById<FrameLayout>(R.id.fabContainer)
     val children = listOf(// Child buttons (order matters)
       btnMirrorV,
+      btnMirrorH,
       btnRotateR,
+      
       btnOrientation,
       btnEnhance,
       btnRotateL,
-      btnMirrorH
+      // btnDel,
+      btnInfo,
+      btnSlideshow
     )
     // Create FloatMenu
     fabMenu = FloatMenu(container, btnParent, children).apply {
@@ -473,19 +512,22 @@ class ImgFrg : Fragment() {
       setVisible(true, 0.4f)
       val positions = listOf(
         FloatMenu.ChildPosition.TOP,
+        FloatMenu.ChildPosition.TOP,
         FloatMenu.ChildPosition.TOP_CENTER,
+        // FloatMenu.ChildPosition.TOP_CENTER,
         FloatMenu.ChildPosition.CENTER,
         FloatMenu.ChildPosition.CENTER,
         FloatMenu.ChildPosition.BOTTOM_CENTER,
+        FloatMenu.ChildPosition.BOTTOM,
         FloatMenu.ChildPosition.BOTTOM
       )
       setChildPositions(positions)
-      setChildPositionRadius(80f) // Base distance for the 1st item.
+      setChildPositionRadius(70f) // Base distance for the 1st item.
       setChildSpacingDp(48f)      // Gap between 1st and 2nd item in the same pipeline
     }
     // --- RESTORE from preference ---
-    val savedX = MainActivity.prefs.getInt("fab_x", -1)
-    val savedY = MainActivity.prefs.getInt("fab_y", -1)
+    val savedX = appPrefs().getInt("fab_x", -1)
+    val savedY = appPrefs().getInt("fab_y", -1)
     if (savedX != -1 && savedY != -1) {
       fabMenu.restoreAbsolutePosition(savedX, savedY)
     } else {
@@ -502,11 +544,14 @@ class ImgFrg : Fragment() {
     }
     // Child listeners
     btnOrientation.setOnClickListener {
-      (activity as? MainActivity)?.toggleOrientation()
+      (activity as? ViewerHost)?.toggleViewerOrientation()
       val page = adapter?.getZoomablePageAt(viewPagerImg.currentItem)
       page?.resetToFit(true)
     }
     btnEnhance.setOnClickListener { toggleAutoEnhance() }
+    btnSlideshow.setOnClickListener { askForSlideShowInterval() }
+    // btnDel.setOnClickListener { confirmDeleteImage() }
+    btnInfo.setOnClickListener { showImageInfo() }
     btnMirrorH.setOnClickListener {
       val page = adapter?.getZoomablePageAt(viewPagerImg.currentItem)
       page?.mirrorHorizontal(true)
@@ -543,7 +588,7 @@ class ImgFrg : Fragment() {
       Gravity.TOP or Gravity.END,
       { content ->
         content.findViewById<View>(R.id.btn_more_orientation).setOnClickListener {
-          (activity as? MainActivity)?.toggleOrientation()
+          (activity as? ViewerHost)?.toggleViewerOrientation()
           val page = adapter?.getZoomablePageAt(viewPagerImg.currentItem)
           page?.resetToFit(true)
         }
@@ -551,6 +596,27 @@ class ImgFrg : Fragment() {
           confirmDeleteImage()
           floatWin?.dismiss()
         }
+        content.findViewById<View>(R.id.btn_more_rename)?.setOnClickListener {
+          floatWin?.dismiss()
+          val media = viewerViewModel.getCurrentMedia() ?: return@setOnClickListener
+          opsHelper.promptRename(media) { newName, newUri ->
+            viewerViewModel.renameCurrentItem(newName, newUri)
+            sharedViewModel.notifyItemRenamed(media.id, newName)
+            updateUiForCurrentItem()
+            updateIndexDisplay()
+          }
+        }
+        content.findViewById<View>(R.id.btn_more_copy)?.setOnClickListener {
+          floatWin?.dismiss()
+          val media = viewerViewModel.getCurrentMedia() ?: return@setOnClickListener
+          opsHelper.promptCopyToPikx(media)
+        }
+        content.findViewById<View>(R.id.btn_more_move)?.setOnClickListener {
+          floatWin?.dismiss()
+          val media = viewerViewModel.getCurrentMedia() ?: return@setOnClickListener
+          opsHelper.promptMoveToPikx(media)
+        }
+
         content.findViewById<View>(R.id.btn_more_slideshow).setOnClickListener {
           askForSlideShowInterval()
           floatWin?.dismiss()
@@ -572,14 +638,14 @@ class ImgFrg : Fragment() {
     )
   }
   private fun initSlideShow() {
+    if (adapter == null) return
     slideshow = SlideShowCtrl(
       viewPager = viewPagerImg,
       settings = imgSetDlg,
-      // frg = this,
-      adapter = adapter!!,
       viewModel = viewerViewModel,
       activity = activity,
-      prefs = MainActivity.prefs,
+      prefs = appPrefs(),
+      adapter = adapter!!,
       uiCallback = object : SlideShowCtrl.UiCallback {
         override fun onSlideShowStarted() {
           fabMenu.setVisible(true, 0.4f)
@@ -599,7 +665,7 @@ class ImgFrg : Fragment() {
   private fun performSlideshowStart(input: EditText, lastSec: Int) {
     val txt = input.text.toString().trim()
     val sec = txt.ifEmpty { lastSec.toString() }.toIntOrNull() ?: lastSec
-    MainActivity.prefs.edit().putInt(PREF_KEY_SLIDESHOW_DELAY, sec).apply()
+    appPrefs().edit().putInt(PREF_KEY_SLIDESHOW_DELAY, sec).apply()
     slideshow.start(sec)
   }
   // manual stop
@@ -616,7 +682,7 @@ class ImgFrg : Fragment() {
     val advancedToggle: View = dialogView.findViewById(R.id.dlg_advanced_toggle)
     val advancedArrow: ImageView = dialogView.findViewById(R.id.dlg_advanced_arrow)
     val advancedLayout: View = dialogView.findViewById(R.id.dlg_advance)
-    // New 3-state RadioGroup (Disable, Right, Left)
+    // 3-state RadioGroup (Disable, Right, Left)
     val rotateGRadio: RadioGroup = dialogView.findViewById(R.id.dlg_rotation_group)
     val rotateDisableRadio: RadioButton = dialogView.findViewById(R.id.dlg_rotate_disable)
     val rotateRRadio: RadioButton = dialogView.findViewById(R.id.dlg_rotate_right)
@@ -635,7 +701,7 @@ class ImgFrg : Fragment() {
     // --- Initial State ---
     mirrorCheck.isChecked = imgSetDlg.slideshowAutoMirrorEnabled
     // Set initial radio selection based on the current mode
-    val currentMode = MainActivity.prefs.getString(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable") ?: "disable"
+    val currentMode = appPrefs().getString(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable") ?: "disable"
     when (currentMode) {
       "right" -> rotateRRadio.isChecked = true
       "left" -> rotateLRadio.isChecked = true
@@ -649,7 +715,7 @@ class ImgFrg : Fragment() {
     updateMirrorState()
     rotateGRadio.setOnCheckedChangeListener { _, _ -> updateMirrorState() }
     titleView.text = "Seconds per Slide"
-    val lastSec = MainActivity.prefs.getInt(PREF_KEY_SLIDESHOW_DELAY, 5)
+    val lastSec = appPrefs().getInt(PREF_KEY_SLIDESHOW_DELAY, 5)
     input.setText(lastSec.toString())
     val dialog = AlertDialog.Builder(requireContext())
     .setView(dialogView)
@@ -663,16 +729,12 @@ class ImgFrg : Fragment() {
         rotateLRadio.isChecked -> "left"
         else -> "disable"
       }
-      
       // Update controller
-        // imgSetDlg.setAutoRotateEnabled(selectedMode != "disable")
-        // imgSetDlg.setAutoRotateDirection(selectedMode) 
-        imgSetDlg.setMirrorEnabled(mirrorCheck.isChecked)
+      imgSetDlg.setMirrorEnabled(mirrorCheck.isChecked)
       // Save to prefs
-      MainActivity.prefs.edit()
+      appPrefs().edit()
       .putInt(PREF_KEY_SLIDESHOW_DELAY, interval)
       .putString(PrefKeys.IMG_AUTO_ROTATION_MODE, selectedMode)
-      // .putString(PrefKeys.IMG_AUTO_ROTATION_DIRECTION, direction)
       .putBoolean(PrefKeys.IMG_MIRROR, mirrorCheck.isChecked)
       .apply()
       performSlideshowStart(input, lastSec)
@@ -695,14 +757,34 @@ class ImgFrg : Fragment() {
     input.selectAll()
   }
   // ===== left/right hotspots =====
+  private fun preparePageForDisplay(page: ImageViewZoomablePage?, item: MediaItems?) {
+    if (page == null || item == null) return
+    val rotateSide = if (imgSetDlg.slideshowAutoRotateDirection == "right") 90f else -90f
+    if (imgSetDlg.slideshowAutoRotateEnabled && item.width > item.height) {
+      val currentRot = page.getRotationDegrees()
+      page.rotateBy(rotateSide - currentRot)
+    } else {
+      val currentRot = page.getRotationDegrees()
+      page.rotateBy(0f - currentRot)
+    }
+    if (imgSetDlg.slideshowAutoMirrorEnabled) {
+      page.mirrorHorizontal(true)
+      page.mirrorVertical(true)
+    } else {/*...*/}
+    page.resetToFit(false)
+  }
   private fun nextImage() {
     if (!imgSetDlg.hotspotEnabled) return
     val page = adapter?.getZoomablePageAt(viewPagerImg.currentItem)
-    val isScaledNearOne = page?.let { scale ->
-      val scale = page.getScale()
-      scale <= page.getMinScale() * 1.05f
+    val isScaledNearOne = page?.let { p ->
+      p.getScale() <= p.getMinScale() * 1.05f
     } ?: false
     if (isScaledNearOne && viewerViewModel.hasNext()) {
+      val nextPosition = viewPagerImg.currentItem + 1
+      val nextPage = adapter?.getZoomablePageAt(nextPosition)
+      val NPageIv = if (nextPage is ImageViewZoomablePage) nextPage else null
+      val nextItem = viewerViewModel.mediaList.value?.getOrNull(nextPosition)
+      preparePageForDisplay(NPageIv, nextItem)
       viewPagerImg.animate()
       .alpha(1f)
       .setDuration(50)
@@ -717,11 +799,15 @@ class ImgFrg : Fragment() {
   private fun prevImage() {
     if (!imgSetDlg.hotspotEnabled) return
     val page = adapter?.getZoomablePageAt(viewPagerImg.currentItem)
-    val isScaledNearOne = page?.let { scale ->
-      val scale = page.getScale()
-      scale <= page.getMinScale() * 1.05f
+    val isScaledNearOne = page?.let { p ->
+      p.getScale() <= p.getMinScale() * 1.05f
     } ?: false
     if (isScaledNearOne && viewerViewModel.hasPrevious()) {
+      val prevPosition = viewPagerImg.currentItem - 1
+      val prevPage = adapter?.getZoomablePageAt(prevPosition)
+      val PPageIv = if (prevPage is ImageViewZoomablePage) prevPage else null
+      val prevItem = viewerViewModel.mediaList.value?.getOrNull(prevPosition)
+      preparePageForDisplay(PPageIv, prevItem)
       viewPagerImg.animate()
       .alpha(1f)
       .setDuration(50)
@@ -742,6 +828,7 @@ class ImgFrg : Fragment() {
       append("${formatSize(media.size)} - ")                         // Size
       if (media.isVideo()) append("${media.getFormattedDuration()} ")   // Duration if it's Vid
       append("${media.width}x${media.height}\n")                     // dimensions
+      append("${media.relativePath}${media.name}\n")
       append("(This cannot be undone.)")                             // msg
     }
     AlertDialog.Builder(requireContext())
@@ -753,13 +840,18 @@ class ImgFrg : Fragment() {
   }
   private fun deleteCurrentImage() {
     val media = viewerViewModel.getCurrentMedia() ?: return
-    val item = MediaItemz(uri = media.uri, displayName = media.name)
+    val item = MediaItemz(
+      uri = media.uri,
+      displayName = media.name,
+      relativePath = media.relativePath,
+      volumeName = media.volumeName
+    )
     deletionHelper.deleteItems(listOf(item))
   }
   // ===== INFO =====
   private fun toggleInfoVisibility() {
     if (floatWin?.isShowing() == true) {
-      floatWin?.dismissAnimated(// hide
+      floatWin?.dismissAnimated(   // hide
         FloatWin.AnimationConfig(
           duration = 500,
           interpolator = AccelerateInterpolator(),
@@ -789,9 +881,10 @@ class ImgFrg : Fragment() {
         detailTxt.text = buildString {
           append("Type: ${if (media.isVideo()) "Video" else "Image"}\n")
           append("Size: ${formatSize(media.size)}\n")
+          if (media.isVideo()) append("\nDuration: ${media.getFormattedDuration()}\n")
           append("Dimensions: ${media.width}x${media.height}\n")
-          append("Modified: ${formatDate(media.dateModified)}")
-          if (media.isVideo()) append("\nDuration: ${media.getFormattedDuration()}")
+          append("Last Modified: ${formatDate(media.dateModified)}\n")
+          append("Directory: ${media.relativePath}${media.name}")
         }
         content.findViewById<View>(R.id.btn_close).setOnClickListener {
           floatWin?.dismiss()
@@ -822,14 +915,13 @@ class ImgFrg : Fragment() {
   private fun showVidPlay() {
     val position = viewerViewModel.currentIndex.value
     val mediaList = viewerViewModel.mediaList.value
-    if (mediaList.isNotEmpty()) {
-      VidFrg().apply {
-        arguments = Bundle().apply {
-          putParcelableArrayList("media_items", ArrayList(mediaList))
-          putInt("current_index", position)
-        }
-      }.also { (activity as? MainActivity)?.openViewer(it) }
+    if (mediaList.isEmpty()) return
+    // Phase 3: open dedicated VideoViewerActivity (MainActivity.openViewer is gone for viewers)
+    com.ccko.pikxplus.viewers.vid.VideoSessionHandoff.place(mediaList, position)
+    val intent = com.ccko.pikxplus.viewers.ViewerIntents.videoIntent(requireContext()).apply {
+      putExtra(com.ccko.pikxplus.viewers.ViewerIntents.EXTRA_START_INDEX, position)
     }
+    startActivity(intent)
   }
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)

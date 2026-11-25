@@ -11,10 +11,10 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.ccko.pikxplus.MainActivity
 import com.ccko.pikxplus.viewers.img.SlideShowCtrl
+import com.ccko.pikxplus.viewers.img.VpAdpt
 import com.ccko.pikxplus.viewers.vid.VidCtrl
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.launch
-// import com.ccko.pikxplus.viewers.img.ImgFrg
 /**
  * Unified Settings Controller file.
  * 
@@ -36,7 +36,6 @@ class ImgSetDlg(
   // WeakReference to SlideShowCtrl to apply transitions/rotations directly
   private var slideshowRef: WeakReference<SlideShowCtrl>? = null
   // ===== STATE (Read-only from outside) =====
-  // var logText = "content inside: "
   var hotspotEnabled = true;               private set
   var maxBrightnessEnabled = false;        private set
   var keepScreenOnEnabled = true;          private set
@@ -47,9 +46,15 @@ class ImgSetDlg(
   var slideshowAutoRotateDirection = "right";  private set
   var autoRotateMode = "disable"
   private var brightness = -1.0f
+  // Color Adjust state
+  private var adjBrightness = 0f
+  private var adjContrast = 1f
+  private var adjSaturation = 1f
+  // Reference to the ViewPager adapter so we can push color-adjust values
+  // to every live page (and remember them for newly bound pages).
+  private var vpAdptRef: WeakReference<VpAdpt>? = null
   fun setMirrorEnabled(mirrorEnabled: Boolean) {
     slideshowAutoMirrorEnabled = mirrorEnabled
-    // Log.e(TAG, logText + slideshowAutoMirrorEnabled)
   }
   // ===== BINDERS =====
   /**
@@ -73,13 +78,14 @@ class ImgSetDlg(
     slideshow.setRotationDirection(slideshowAutoRotateDirection == "right")
     slideshow.setRotationMirror(slideshowAutoMirrorEnabled)
   }
+  /** Bind the ViewPager adapter so color-adjust values can be pushed to every page. */
+  fun bindVpAdpt(adapter: VpAdpt) {
+    vpAdptRef = WeakReference(adapter)
+    // Apply current state immediately
+    adapter.setColorAdjustValues(adjBrightness, adjContrast, adjSaturation)
+  }
   // ===== SEEDING (initial state from prefs, runs once before observe()) =====
-  /**
-     * Read current pref values synchronously and apply them to local state.
-     * Call this AFTER bindHotspotViews/bindSlideshow but BEFORE observe().
-     * Guarantees correct state on first frame even if the flow's initial
-     * trySend races with binding setup.
-     */
+  /** Read current pref values synchronously and apply them to local state. Call this AFTER bindHotspotViews/bindSlideshow/bindVpAdpt but BEFORE observe(). */
   fun seedFromPrefs() {
     val p = repo.sharedPrefs
     hotspotEnabled             = p.getBoolean(PrefKeys.IMG_HOTSPOT, true)
@@ -91,6 +97,13 @@ class ImgSetDlg(
     slideshowAutoRotateDirection =
       p.getString(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable") ?: "disable"
     slideshowAnimation         = p.getString(PrefKeys.IMG_ANIMATION, "fade") ?: "fade"
+    // Color adjust
+    // adjBrightness = p.getFloat("img_adj_brightness", 0f)
+    // adjContrast   = p.getFloat("img_adj_contrast", 1f)
+    // adjSaturation = p.getFloat("img_adj_saturation", 1f)
+    adjBrightness = p.getFloat(PrefKeys.IMG_ADJ_BRIGHTNESS, 0f)
+    adjContrast   = p.getFloat(PrefKeys.IMG_ADJ_CONTRAST, 1f)
+    adjSaturation = p.getFloat(PrefKeys.IMG_ADJ_SATURATION, 1f)
     // Push to views/slideshow immediately
     applyHotspotVisibility(hotspotEnabled)
     if (maxBrightnessEnabled) applyMaxBrightness(true)
@@ -99,6 +112,7 @@ class ImgSetDlg(
     slideshowRef?.get()?.setAutoRotateEnable(slideshowAutoRotateEnabled)
     slideshowRef?.get()?.setRotationDirection(slideshowAutoRotateDirection == "right")
     slideshowRef?.get()?.setRotationMirror(slideshowAutoMirrorEnabled)
+    vpAdptRef?.get()?.setColorAdjustValues(adjBrightness, adjContrast, adjSaturation)
   }
   // ===== OBSERVERS =====
   fun observe() {
@@ -131,6 +145,19 @@ class ImgSetDlg(
             slideshowAnimation = anim
             slideshowRef?.get()?.setTransitionType(mapAnimation(anim))
         }}
+        // Color Adjust observers
+        launch { repo.imgAdjBrightness.collect {
+            adjBrightness = it
+            vpAdptRef?.get()?.setColorAdjustValues(adjBrightness, adjContrast, adjSaturation)
+        }}
+        launch { repo.imgAdjContrast.collect {
+            adjContrast = it
+            vpAdptRef?.get()?.setColorAdjustValues(adjBrightness, adjContrast, adjSaturation)
+        }}
+        launch { repo.imgAdjSaturation.collect {
+            adjSaturation = it
+            vpAdptRef?.get()?.setColorAdjustValues(adjBrightness, adjContrast, adjSaturation)
+        }}
       }
     }
   }
@@ -153,8 +180,10 @@ class ImgSetDlg(
     keepScreenOnEnabled = enable
     if (enable) {
       a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      Log.d("PIKX+", "KeepScreenOn: ENABLED (flag added)")
     } else {
       a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      Log.d("PIKX+", "KeepScreenOn: DISABLED (flag cleared)")
     }
   }
   private fun mapAnimation(anim: String): SlideShowCtrl.TransitionType {
@@ -190,7 +219,15 @@ class VidSetDlg(
   var isLooping = false; private set
   var autoHideDelay = 5; private set
   var forceLandscape = false; private set
+  // Video settings state (read by VidFrg)
+  var smoothSwitchEnabled = false;    private set
+  var volBoostEnabled = false;        private set
+  var syncBarEnabled = false;         private set
+  var pauseDisconnectedEnabled = false; private set
+  var smartPreviousEnabled = false;   private set
   private var swipeBrightness = -1f
+  // For smooth switch: remember if we're doing a cross-fade
+  private var isSmoothSwitching = false
   // ===== BINDERS =====
   fun bindVidController(controller: VidCtrl) {
     vidCtrlRef = WeakReference(controller)
@@ -200,7 +237,11 @@ class VidSetDlg(
   }
   fun bindPlayer(player: ExoPlayer) {
     playerRef = WeakReference(player)
-    player.volume = if (isMuted) 0f else 1f
+    player.volume = when {
+      isMuted        -> 0f
+      volBoostEnabled -> 2f
+      else           -> 1f
+    }
     player.repeatMode = if (isLooping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
   }
   /** Called from VidFrg when a new video starts playing — updates current dimensions for "auto" mode. */
@@ -214,6 +255,40 @@ class VidSetDlg(
       applyOrientation(isLandscape)
     }
   }
+  // ===== SEEDING (initial state from prefs, runs once before observe()) =====
+  /** Read current pref values synchronously and apply them to local state. Call AFTER bindPlayer/bindVidController. */
+  fun seedFromPrefs() {
+    val p = repo.sharedPrefs
+    maxBrightnessEnabled = p.getBoolean(PrefKeys.VID_MAX_BRIGHTNESS, false)
+    isMuted = p.getBoolean(PrefKeys.VID_MUTE, false)
+    isLooping = p.getBoolean(PrefKeys.VID_LOOP, false)
+    autoHideDelay = p.getInt(PrefKeys.VID_AUTOHIDE, 5)
+    // NEW
+    smoothSwitchEnabled = p.getBoolean(PrefKeys.VID_SMOOTH_SWITCH, false)
+    volBoostEnabled = p.getBoolean(PrefKeys.VID_VOL_BOOST, false)
+    syncBarEnabled = p.getBoolean(PrefKeys.VID_SYNC_BAR, false)
+    pauseDisconnectedEnabled = p.getBoolean(PrefKeys.VID_PAUSE_DC, false)
+    smartPreviousEnabled = p.getBoolean(PrefKeys.VID_SMART_PREVIOUS, false)
+    
+    val landscapeMode = p.getString(PrefKeys.VID_LANDSCAPE_MODE, "portrait") ?: "portrait"
+    when (landscapeMode) {
+      "landscape" -> applyOrientation(true)
+      "portrait" -> applyOrientation(false)
+      "auto" -> {} // will re-evaluate when video dimensions are known
+    }
+
+    // Apply to already-bound player/controller
+    if (maxBrightnessEnabled) applyMaxBrightnessVid(true)
+    if (playerRef?.get() != null) {
+      playerRef?.get()?.volume = if (isMuted) 0f else 1f
+      playerRef?.get()?.repeatMode = if (isLooping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+    vidCtrlRef?.get()?.scheduleAutoHide(autoHideDelay)
+    vidCtrlRef?.get()?.setMuted(isMuted)
+    vidCtrlRef?.get()?.setLooping(isLooping)
+    // Apply volume boost immediately if player is bound
+    if (volBoostEnabled) playerRef?.get()?.volume = (playerRef?.get()?.volume ?: 1f) * 2f
+  }
   // ===== OBSERVERS =====
   fun observe() {
     lifecycleOwner.lifecycleScope.launch {
@@ -221,7 +296,14 @@ class VidSetDlg(
         launch { repo.vidMaxBrightness.collect { applyMaxBrightnessVid(it) } }
         launch { repo.vidMute.collect {
             isMuted = it
-            playerRef?.get()?.volume = if (it) 0f else 1f
+            val player = playerRef?.get()
+            if (player != null) {
+              player.volume = when {
+                it             -> 0f
+                volBoostEnabled -> 2f
+                else           -> 1f
+              }
+            }
             vidCtrlRef?.get()?.setMuted(it)
         }}
         launch { repo.vidLoop.collect {
@@ -245,7 +327,21 @@ class VidSetDlg(
               }
             }
         }}
-        // launch { repo.vidLandscape.collect { forceLandscape = it } }
+        // Video feature toggles
+        launch { repo.vidSmoothSwitch.collect { smoothSwitchEnabled = it } }
+        launch { repo.vidVolBoost.collect {
+            volBoostEnabled = it
+            val player = playerRef?.get() ?: return@collect
+            player.volume = when {
+              isMuted -> 0f
+              it      -> 2f  // boost = 2x
+              else    -> 1f
+            }
+        }}
+        launch { repo.vidSyncBar.collect { syncBarEnabled = it } }
+        launch { repo.vidPauseDisconnected.collect { pauseDisconnectedEnabled = it } }
+        launch { repo.vidSmartPrevious.collect { smartPreviousEnabled = it } }
+        
       }
     }
   }
@@ -255,10 +351,10 @@ class VidSetDlg(
     val activity = mainActivity ?: return
     if (enableLandscape) activity.toggleOrientation() else activity.toggleOrientationReset()
   }
-  private fun toggleOri(enable: Boolean) {
+ /* private fun toggleOri(enable: Boolean) {
     val activity = mainActivity ?: return
     if (enable) activity.toggleOrientation() else activity.toggleOrientationReset()
-  }
+  } */
   private fun applyMaxBrightnessVid(enable: Boolean) {
     val a = activityRef.get() ?: return
     swipeBrightness = if (enable) 1.0f else -1.0f

@@ -19,9 +19,12 @@ class ImgClrAdjst public constructor(
 ) {
   private val imageViewRef = WeakReference(imageView)
   private val ssivRef = WeakReference(ssiv)
-  var brightness = 0f; private set   // -1..1
-  var contrast = 1f; private set     // 0..2
-  var saturation = 1f; private set   // 0..2
+  var brightness  = 0f; private set   // -1..1
+  var contrast    = 1f; private set   // 0..2
+  var saturation  = 1f; private set   // 0..2
+  var brightnessT = 0f; private set
+  var contrastT   = 1f; private set
+  var saturationT = 1f; private set
   var listener: ((Float, Float, Float) -> Unit)? = null
   @Volatile
   private var currentAnimator: ValueAnimator? = null
@@ -34,18 +37,21 @@ class ImgClrAdjst public constructor(
     this.brightness = clamp(brightness, -1f, 1f)
     applyAdjustments()
     notifyListener()
+    brightnessT = brightness
   }
   fun setContrast(contrast: Float) {
     cancelAnimation()
     this.contrast = clamp(contrast, 0f, 2f)
     applyAdjustments()
     notifyListener()
+    contrastT = contrast
   }
   fun setSaturation(saturation: Float) {
     cancelAnimation()
     this.saturation = clamp(saturation, 0f, 2f)
     applyAdjustments()
     notifyListener()
+    saturationT = saturation
   }
   fun adjustBrightness(delta: Float) = setBrightness(brightness + delta)
   fun adjustContrast(delta: Float) = setContrast(contrast + delta)
@@ -53,11 +59,14 @@ class ImgClrAdjst public constructor(
   fun autoEnhance(durationMs: Long = 100) {
     cancelAnimation()
     val startBrightness = this.brightness
-    val startContrast = this.contrast
+    val startContrast   = this.contrast
     val startSaturation = this.saturation
-    val targetBrightness = 0.03f
-    val targetContrast = 1.25f
-    val targetSaturation = 1.20f
+    // val targetBrightness = 0.03f
+    // val targetContrast = 1.10f
+    // val targetSaturation = 1.15f
+    val targetBrightness = brightnessT
+    val targetContrast   = contrastT
+    val targetSaturation = saturationT
     currentAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
       this.duration = durationMs
       interpolator = DecelerateInterpolator(1.5f)
@@ -85,7 +94,7 @@ class ImgClrAdjst public constructor(
       return
     }
     val startBrightness = this.brightness
-    val startContrast = this.contrast
+    val startContrast   = this.contrast
     val startSaturation = this.saturation
     currentAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
       this.duration = durationMs
@@ -93,7 +102,7 @@ class ImgClrAdjst public constructor(
       addUpdateListener { anim ->
         val t = anim.animatedFraction
         brightness = startBrightness + (0f - startBrightness) * t
-        contrast = startContrast + (1f - startContrast) * t
+        contrast   = startContrast   + (1f - startContrast)   * t
         saturation = startSaturation + (1f - startSaturation) * t
         applyAdjustments()
       }

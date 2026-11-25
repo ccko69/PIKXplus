@@ -11,14 +11,15 @@
     android:orientation="vertical">
     <RelativeLayout
         android:layout_height="48dp"
-        android:layout_width="match_parent">
+        android:layout_width="match_parent"
+        android:id="@+id/row_grid">
         <TextView
             android:layout_height="wrap_content"
             android:layout_width="wrap_content"
             style="@style/VMTxt"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:text="Grid"/>
+            android:text="Grid" />
         <LinearLayout
             android:layout_height="match_parent"
             android:layout_width="wrap_content"
@@ -30,7 +31,7 @@
                 android:layout_width="wrap_content"
                 android:src="@drawable/ic_minus"
                 style="@style/StpBtn"
-                android:id="@+id/btn_grid_minus"/>
+                android:id="@+id/btn_grid_minus" />
             <TextView
                 android:layout_height="wrap_content"
                 android:layout_width="wrap_content"
@@ -38,26 +39,26 @@
                 style="@style/VMTxt"
                 android:gravity="center"
                 android:id="@+id/txt_grid_count"
-                android:text="3"/>
+                android:text="3" />
             <ImageButton
                 android:layout_height="wrap_content"
                 android:layout_width="wrap_content"
                 android:src="@drawable/ic_plus"
                 style="@style/StpBtn"
-                android:id="@+id/btn_grid_plus"/>
+                android:id="@+id/btn_grid_plus" />
         </LinearLayout>
     </RelativeLayout>
     <RelativeLayout
         android:layout_height="48dp"
         android:layout_width="match_parent"
-        android:alpha="0.5">
+        android:id="@+id/row_mosaic">
         <TextView
             android:layout_height="wrap_content"
             android:layout_width="wrap_content"
             style="@style/VMTxt"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:text="Mosaic"/>
+            android:text="Mosaic" />
         <LinearLayout
             android:layout_height="match_parent"
             android:layout_width="wrap_content"
@@ -65,22 +66,25 @@
             android:orientation="horizontal"
             android:layout_alignParentEnd="true">
             <ImageButton
+                android:id="@+id/btn_mosaic_minus"
                 android:layout_height="wrap_content"
                 android:layout_width="wrap_content"
                 android:src="@drawable/ic_minus"
-                style="@style/StpBtn"/>
+                style="@style/StpBtn" />
             <TextView
+                android:id="@+id/txt_mosaic_count"
                 android:layout_height="wrap_content"
                 android:layout_width="wrap_content"
                 android:layout_gravity="center"
                 style="@style/VMTxt"
                 android:gravity="center"
-                android:text="3"/>
+                android:text="3" />
             <ImageButton
+                android:id="@+id/btn_mosaic_plus"
                 android:layout_height="wrap_content"
                 android:layout_width="wrap_content"
                 android:src="@drawable/ic_plus"
-                style="@style/StpBtn"/>
+                style="@style/StpBtn" />
         </LinearLayout>
     </RelativeLayout>
     <LinearLayout
@@ -93,6 +97,43 @@
             android:layout_width="wrap_content"
             android:gravity="center_vertical|start"
             style="@style/VMTxt"
-            android:text="List"/>
+            android:text="List" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/row_date_separators"
+        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            style="@style/VMTxt"
+            android:text="Date separators" />
+        <CheckBox
+            android:id="@+id/chk_date_separators"
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:buttonTint="@color/clr_Prim" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/row_scope_album"
+        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:layout_height="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            style="@style/VMTxt"
+            android:text="For this album only" />
+        <CheckBox
+            android:id="@+id/chk_scope_album"
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:buttonTint="@color/clr_Prim" />
     </LinearLayout>
 </LinearLayout>
