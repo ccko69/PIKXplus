@@ -6,7 +6,7 @@ plugins {
 
 android {
   namespace = "com.ccko.pikxplus"
-  compileSdk = 36
+  compileSdk = 37
   defaultConfig {
     applicationId = "com.ccko.pikxplus"
     minSdk = 30
