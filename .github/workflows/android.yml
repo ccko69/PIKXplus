@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build PIKX+
@@ -50,9 +54,15 @@ jobs:
 
       - name: Decode release keystore
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
+        shell: bash
         run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pikxplus-release.jks"
+          set -euo pipefail
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pikxplus-release.jks"
           echo "RELEASE_STORE_FILE=$RUNNER_TEMP/pikxplus-release.jks" >> "$GITHUB_ENV"
+          # Fail fast with a clear message if alias/password are wrong
+          keytool -list -keystore "$RUNNER_TEMP/pikxplus-release.jks" \
+            -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" > /dev/null
+          echo "Keystore decoded and alias verified."
 
       - name: Build signed release APK
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
@@ -66,3 +76,7 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pikxplus-release.jks"
