@@ -1,9 +1,7 @@
 package com.ccko.pikxplus.viewers
-
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.viewers.img.ImageViewerActivity
 import com.ccko.pikxplus.viewers.vid.VideoViewerActivity
 /**
@@ -25,15 +23,14 @@ object ViewerIntents {
   const val EXTRA_BEFORE_ID = "viewer_before_id"
   /** When true, activity should resolve the URI and load folder siblings. */
   const val EXTRA_EXTERNAL_URI = "viewer_external_uri"
-
   fun imageIntent(context: Context): Intent =
-    Intent(context, ImageViewerActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-    }
+  Intent(context, ImageViewerActivity::class.java).apply {
+    addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+  }
   fun videoIntent(context: Context): Intent =
-    Intent(context, VideoViewerActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-    }
+  Intent(context, VideoViewerActivity::class.java).apply {
+    addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+  }
   /** In-app open: image session already prepared in [com.ccko.pikxplus.viewers.img.ImgVM]. */
   fun openImageSession(context: Context, startIndex: Int) {
     context.startActivity(
@@ -57,5 +54,5 @@ object ViewerIntents {
     context.startActivity(intent)
   }
   fun isVideoMime(mime: String?): Boolean =
-    mime?.startsWith("video/", ignoreCase = true) == true
+  mime?.startsWith("video/", ignoreCase = true) == true
 }

@@ -1,3 +1,4 @@
+@file:Suppress("kt.usePropertyAccess")
 package com.ccko.pikxplus.viewers.img
 import android.app.Activity
 import android.content.SharedPreferences
@@ -76,7 +77,7 @@ class SlideShowCtrl(
         .setInterpolator(AccelerateInterpolator())
         .withEndAction {
           loadNext.run() // Switch item while invisible
-          view.alpha = 0f
+          view.alpha = 1f
           // Wait for the next frame to ensure the new item is laid out
           view.post {
             view.animate()

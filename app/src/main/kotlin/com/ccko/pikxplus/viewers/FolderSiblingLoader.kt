@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers
-
 import android.content.ContentResolver
 import android.net.Uri
 import com.ccko.pikxplus.shared.data.MSRepo
@@ -7,7 +6,6 @@ import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.utils.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
 /**
  * Resolves a single opened URI into a folder-scoped media list so the viewer
  * can swipe next/previous without returning to the third-party app (Phase 3).
@@ -20,7 +18,6 @@ import kotlinx.coroutines.withContext
  *     row), return a single-item session so the file still opens.
  */
 object FolderSiblingLoader {
-
   data class Session(
     val items: List<MediaItems>,
     val startIndex: Int,
@@ -39,17 +36,17 @@ object FolderSiblingLoader {
     imagesOnly: Boolean
   ): Session = withContext(Dispatchers.IO) {
     val seed = MediaItems.fromUri(uri, resolver)
-      ?: return@withContext Session(
-        items = emptyList(),
-        startIndex = 0,
-        albumId = null,
-        albumName = null,
-        folderName = null,
-        totalCount = 0,
-        hasMore = false,
-        beforeDateModified = null,
-        beforeId = null
-      )
+    ?: return@withContext Session(
+      items = emptyList(),
+      startIndex = 0,
+      albumId = null,
+      albumName = null,
+      folderName = null,
+      totalCount = 0,
+      hasMore = false,
+      beforeDateModified = null,
+      beforeId = null
+    )
     val folder = seed.relativePath
     val albumName = seed.bucketName
     val albumId = seed.bucketId?.let { b ->
@@ -104,7 +101,6 @@ object FolderSiblingLoader {
       if (videos.isNotEmpty()) items = videos
     }
     if (items.isEmpty()) items = listOf(seed)
-
     val startIndex = items.indexOfFirst {
       it.uri == seed.uri || it.id == seed.id || it.uri.toString() == uri.toString()
     }.coerceAtLeast(0)

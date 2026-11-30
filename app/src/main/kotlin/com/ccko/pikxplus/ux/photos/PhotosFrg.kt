@@ -1,5 +1,7 @@
+@file:Suppress("kt.usePropertyAccess")
 package com.ccko.pikxplus.ux.photos
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.hardware.Sensor
@@ -27,6 +29,8 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
+import com.bumptech.glide.request.RequestOptions
 import com.ccko.pikxplus.MainActivity
 import com.ccko.pikxplus.R
 import com.ccko.pikxplus.shared.SharedVM
@@ -36,8 +40,6 @@ import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.utils.FloatWin
 import com.ccko.pikxplus.ux.photos.PhotosAdpt
 import com.ccko.pikxplus.ux.photos.PhotosVM
-import com.ccko.pikxplus.viewers.img.ImgFrg
-import com.ccko.pikxplus.viewers.img.ImgVM
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +108,6 @@ class PhotosFrg : Fragment() {
       val vw = headerImage.width.toFloat()
       val vh = headerImage.height.toFloat()
       if (vw <= 0f || vh <= 0f || headerImgW <= 0 || headerImgH <= 0) return
-
       val alpha = 0.12f
       lowPassX += alpha * (event.values[0] - lowPassX)
       lowPassY += alpha * (event.values[1] - lowPassY)
@@ -114,7 +115,6 @@ class PhotosFrg : Fragment() {
       // val slop = 0.2f
       val tiltX = if (kotlin.math.abs(lowPassX) < slop) 0f else lowPassX
       val tiltY = if (kotlin.math.abs(lowPassY) < slop) 0f else lowPassY
-
       val imgAr = headerImgW.toFloat() / headerImgH.toFloat()
       val viewAr = vw / vh
       // centerCrop scale: cover the view, overflow the long side
@@ -130,11 +130,9 @@ class PhotosFrg : Fragment() {
         scaledW = vw
         scaledH = vh
       }
-
       val maxShiftX = ((scaledW - vw) / 2f).coerceAtLeast(0f)
       val maxShiftY = ((scaledH - vh) / 2f).coerceAtLeast(0f)
       val maxTilt = 4.0f
-
       // Lock the non-overflow axis so sides never creep inward
       val tx = if (maxShiftX > 0.5f) {
         (-(tiltX / maxTilt) * maxShiftX).coerceIn(-maxShiftX, maxShiftX)
@@ -142,13 +140,12 @@ class PhotosFrg : Fragment() {
       val ty = if (maxShiftY > 0.5f) {
         ((tiltY / maxTilt) * maxShiftY).coerceIn(-maxShiftY, maxShiftY)
       } else 0f
-
       headerImage.translationX = tx
       headerImage.translationY = ty
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
   }
-  private val nextBatch = 45
+  private val nextBatch = 200
   private var currentSpanCount = 3
   private var isGridView = true
   private var photoViewMode: PhotoViewMode = PhotoViewMode.GRID
@@ -226,7 +223,7 @@ class PhotosFrg : Fragment() {
     setupParallax()
     // Re-show the filter snackbar when returning to Photos with an active filter
     activeFilter?.let { showFilterSnackbar(it) }
-      ?: sharedViewModel.filter.value?.let { showFilterSnackbar(it) }
+    ?: sharedViewModel.filter.value?.let { showFilterSnackbar(it) }
   }
   private fun setupParallax() {
     // Reset filter variables to prevent a jarring snap on Resume
@@ -276,18 +273,17 @@ class PhotosFrg : Fragment() {
     })
     recyclerView.scrollToPosition(0)
   }
-
   private fun buildLayoutManager(): RecyclerView.LayoutManager {
     val span = currentSpanCount.coerceIn(2, 6)
     return when (photoViewMode) {
       PhotoViewMode.LIST -> GridLayoutManager(context, 1)
       PhotoViewMode.MOSAIC ->
-        // Staggered columns pack variable-height cells with less empty band space
-        StaggeredGridLayoutManager(span, StaggeredGridLayoutManager.VERTICAL)
+      // Staggered columns pack variable-height cells with less empty band space
+      StaggeredGridLayoutManager(span, StaggeredGridLayoutManager.VERTICAL)
       PhotoViewMode.GRID -> GridLayoutManager(context, span).also { lm ->
         lm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
           override fun getSpanSize(position: Int): Int =
-            adapter?.spanSizeFor(position, lm.spanCount) ?: 1
+          adapter?.spanSizeFor(position, lm.spanCount) ?: 1
         }
       }
     }
@@ -306,14 +302,11 @@ class PhotosFrg : Fragment() {
     // Works for GridLayoutManager and StaggeredGridLayoutManager (both report scroll range)
     recyclerView.isVerticalScrollBarEnabled = false
     val density = resources.displayMetrics.density
-    
     val trackDrawable = GradientDrawable().apply {
-    
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = 8f * density
-        
-        setColor(Color.argb(80, 180, 180, 180))
-        setSize((7 * density).toInt(), 1)
+      shape = GradientDrawable.RECTANGLE
+      cornerRadius = 8f * density
+      setColor(Color.argb(80, 180, 180, 180))
+      setSize((7 * density).toInt(), 1)
       // setColor(Color.TRANSPARENT) // Track — transparent
       // setSize(0, 1)               // 0 width = invisible; height just needs to be >= 0
     }
@@ -380,10 +373,10 @@ class PhotosFrg : Fragment() {
       relayoutFilterSnackbar()
     } else if (!scrolledPastThreshold && btnScrollTop.visibility != View.GONE) {
       btnScrollTop.animate().alpha(0f).setDuration(200)
-        .withEndAction {
-          btnScrollTop.visibility = View.GONE
-          relayoutFilterSnackbar()
-        }
+      .withEndAction {
+        btnScrollTop.visibility = View.GONE
+        relayoutFilterSnackbar()
+      }
       .start()
     }
   }
@@ -398,20 +391,25 @@ class PhotosFrg : Fragment() {
       val firstItem = mediaList.first()
       headerImgW = firstItem.width.coerceAtLeast(1)
       headerImgH = firstItem.height.coerceAtLeast(1)
+      val staticOptions = RequestOptions().decode(Bitmap::class.java) // Forces static decoding
       val headerRequest = Glide.with(headerImage.context).load(firstItem.uri)
       if (firstItem.isVideo()) headerRequest.frame(0)
       headerRequest
-        .dontAnimate()
-        .override(headerImage.width.coerceAtLeast(800), headerImage.height.coerceAtLeast(800))
-        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-        .optionalCenterInside()
-        .centerCrop()
-        // .optionalCircleCrop()
-        .optionalFitCenter()
-        // .centerCrop()
-        .useAnimationPool(true)
-        .encodeQuality(60)
-        .into(headerImage)
+      // .dontAnimate()
+      .apply(staticOptions)
+      .override(headerImage.width.coerceAtLeast(800), headerImage.height.coerceAtLeast(800))
+      .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+      // .optionalCenterInside()
+      // .dontTransform()
+      // .optionalTransform(DownsampleStrategy.CENTER_OUTSIDE)
+      .downsample(DownsampleStrategy.CENTER_OUTSIDE)
+      // .centerCrop()
+      // .optionalCircleCrop()
+      // .optionalFitCenter()
+      // .centerCrop()
+      // .useAnimationPool(true)
+      .encodeQuality(60)
+      .into(headerImage)
     } else {
       headerImage.setImageResource(R.drawable.ic_broken_image)
       headerImgW = 0
@@ -568,7 +566,6 @@ class PhotosFrg : Fragment() {
       }
     }
   }
-
   private fun captureScrollForViewer(openedMediaIndex: Int) {
     val lm = recyclerView.layoutManager as? GridLayoutManager ?: return
     savedScrollIndex = lm.findFirstVisibleItemPosition()
@@ -577,7 +574,6 @@ class PhotosFrg : Fragment() {
     lastViewedMediaIndex = openedMediaIndex
     pendingRestoreAfterViewer = true
   }
-
   private fun restoreScrollAfterViewer() {
     val targetMedia = lastViewedMediaIndex
     recyclerView.post {
@@ -690,7 +686,6 @@ class PhotosFrg : Fragment() {
       }
     }
   }
-
   private fun updateAllArrows(content: View) {
     val currentMode = photosViewModel.getCurrentSortMode()
     val arrows = listOf(
@@ -699,7 +694,7 @@ class PhotosFrg : Fragment() {
       Pair(R.id.arrow_size, currentMode == PhotosVM.SortMode.SIZE_ASC || currentMode == PhotosVM.SortMode.SIZE_DESC)
     )
     content.findViewById<ImageView>(R.id.check_random)?.alpha =
-      if (currentMode == PhotosVM.SortMode.RANDOM) 1f else 0f
+    if (currentMode == PhotosVM.SortMode.RANDOM) 1f else 0f
     arrows.forEach { (id, isVisible) ->
       val arrow = content.findViewById<ImageView>(id)
       arrow.alpha = if (isVisible) 1.0f else 0f
@@ -745,7 +740,6 @@ class PhotosFrg : Fragment() {
       { content ->
         val countTxt = content.findViewById<TextView>(R.id.txt_grid_count)
         countTxt.text = currentSpanCount.coerceIn(2, 6).toString()
-
         // Whole Grid row selects GRID mode; +/- adjust density
         content.findViewById<View>(R.id.row_grid)?.setOnClickListener {
           photoViewMode = PhotoViewMode.GRID
@@ -764,7 +758,6 @@ class PhotosFrg : Fragment() {
           applyPhotoViewMode()
           countTxt.text = currentSpanCount.toString()
         }
-
         // Mosaic: same density control as Grid (span 2–6), aspect-based cell height
         val mosaicCount = content.findViewById<TextView>(R.id.txt_mosaic_count)
         mosaicCount?.text = currentSpanCount.coerceIn(2, 6).toString()
@@ -789,13 +782,11 @@ class PhotosFrg : Fragment() {
           mosaicCount?.text = currentSpanCount.toString()
           // countTxt.text = currentSpanCount.toString()
         }
-
         content.findViewById<View>(R.id.btn_view_list).setOnClickListener {
           photoViewMode = PhotoViewMode.LIST
           applyPhotoViewMode()
           floatingWindow?.dismiss()
         }
-
         // Optional date separators toggle
         content.findViewById<View>(R.id.row_date_separators)?.let { row ->
           row.visibility = View.VISIBLE
@@ -805,8 +796,8 @@ class PhotosFrg : Fragment() {
             showDateSeparators = !showDateSeparators
             check?.isChecked = showDateSeparators
             MainActivity.prefs?.edit()
-              ?.putBoolean(PhotoViewMode.PREF_KEY_DATE_SEPARATORS, showDateSeparators)
-              ?.apply()
+            ?.putBoolean(PhotoViewMode.PREF_KEY_DATE_SEPARATORS, showDateSeparators)
+            ?.apply()
             applyPhotoViewMode()
           }
         }
@@ -835,11 +826,11 @@ class PhotosFrg : Fragment() {
       when (val lm = recyclerView.layoutManager) {
         is GridLayoutManager -> {
           val span = if (photoViewMode == PhotoViewMode.LIST) 1
-            else currentSpanCount.coerceIn(2, 6)
+          else currentSpanCount.coerceIn(2, 6)
           lm.spanCount = span
           lm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int =
-              adapter?.spanSizeFor(position, span) ?: 1
+            adapter?.spanSizeFor(position, span) ?: 1
           }
         }
         is StaggeredGridLayoutManager -> {
@@ -857,7 +848,6 @@ class PhotosFrg : Fragment() {
       setupFastScroller()
     }
   }
-
   private fun updateGridSpan(span: Int) {
     if (span <= 1) {
       photoViewMode = PhotoViewMode.LIST
@@ -896,15 +886,15 @@ class PhotosFrg : Fragment() {
     }
     filterSnackbar?.dismiss()
     val anchor = requireView().findViewById<View>(R.id.photosFragmentRoot)
-      ?: recyclerView
+    ?: recyclerView
     val bar = Snackbar.make(anchor, msg, Snackbar.LENGTH_INDEFINITE)
-      .setAction("Clear") {
-        activeFilter = null
-        sharedViewModel.setFilter(null)
-        photosViewModel.setFilter(null)
-        filterSnackbar = null
-      }
-      .setActionTextColor(ContextCompat.getColor(requireContext(), R.color.clr_Prim))
+    .setAction("Clear") {
+      activeFilter = null
+      sharedViewModel.setFilter(null)
+      photosViewModel.setFilter(null)
+      filterSnackbar = null
+    }
+    .setActionTextColor(ContextCompat.getColor(requireContext(), R.color.clr_Prim))
     // Sit above the scroll-to-top button when it is visible
     if (btnScrollTop.visibility == View.VISIBLE) {
       bar.setAnchorView(btnScrollTop)
@@ -912,7 +902,6 @@ class PhotosFrg : Fragment() {
     filterSnackbar = bar
     bar.show()
   }
-
   /** Keep the snackbar clear of [btnScrollTop] as it shows/hides. */
   private fun relayoutFilterSnackbar() {
     val bar = filterSnackbar ?: return
@@ -999,13 +988,11 @@ class PhotosFrg : Fragment() {
       saveGridSpan()
     }
   }
-
   private fun sortPrefKey(): String {
     val id = albumId
     return if (scopeToAlbumOnly && !id.isNullOrBlank()) "${PREF_KEY_SORT_MODE}_$id"
     else PREF_KEY_SORT_MODE
   }
-
   private fun restoreSortMode() {
     try {
       val prefs = MainActivity.prefs ?: return
@@ -1035,7 +1022,6 @@ class PhotosFrg : Fragment() {
         prefs.getInt("${PREF_KEY_VIEW_MODE}_$it", 0)
       } ?: 0
       if (scopedMode != null || scopedSpan > 0) scopeToAlbumOnly = true
-
       val savedSpan = if (scopedSpan > 0) scopedSpan else prefs.getInt(PREF_KEY_VIEW_MODE, 0)
       if (savedSpan > 0) currentSpanCount = savedSpan
       photoViewMode = PhotoViewMode.fromPrefs(
@@ -1051,14 +1037,14 @@ class PhotosFrg : Fragment() {
     try {
       val id = albumId
       val modeKey = if (scopeToAlbumOnly && !id.isNullOrBlank())
-        "${PhotoViewMode.PREF_KEY_MODE}_$id" else PhotoViewMode.PREF_KEY_MODE
+      "${PhotoViewMode.PREF_KEY_MODE}_$id" else PhotoViewMode.PREF_KEY_MODE
       val spanKey = if (scopeToAlbumOnly && !id.isNullOrBlank())
-        "${PREF_KEY_VIEW_MODE}_$id" else PREF_KEY_VIEW_MODE
+      "${PREF_KEY_VIEW_MODE}_$id" else PREF_KEY_VIEW_MODE
       MainActivity.prefs?.edit()
-        ?.putInt(spanKey, currentSpanCount)
-        ?.putString(modeKey, photoViewMode.name)
-        ?.putBoolean(PhotoViewMode.PREF_KEY_DATE_SEPARATORS, showDateSeparators)
-        ?.apply()
+      ?.putInt(spanKey, currentSpanCount)
+      ?.putString(modeKey, photoViewMode.name)
+      ?.putBoolean(PhotoViewMode.PREF_KEY_DATE_SEPARATORS, showDateSeparators)
+      ?.apply()
     } catch (e: Exception) { /* ignore */ }
   }
   private fun restoreLastAlbum() {

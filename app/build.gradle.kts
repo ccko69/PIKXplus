@@ -31,6 +31,7 @@ dependencies {
   // Glide owns the repeatedly requested gallery thumbnails. Keep runtime and
   // annotation processor on the same catalog version.
   implementation(libs.glide)
+  implementation("com.github.zjupure:webpdecoder:2.8.5.0.9")
   annotationProcessor(libs.glide.compiler)
   
   // Core AndroidX

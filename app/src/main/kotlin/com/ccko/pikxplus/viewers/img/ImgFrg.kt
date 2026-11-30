@@ -1,3 +1,5 @@
+@file:Suppress("kt.usePropertyAccess")
+
 package com.ccko.pikxplus.viewers.img
 import android.content.Context
 import android.content.res.Configuration
@@ -5,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.*
 import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -451,20 +454,26 @@ class ImgFrg : Fragment() {
   }
   private fun showUiElements() {
     topBar.animate()
-    .alpha(1f)
+    .alpha(0f)
    .translationY(0f)
-    // .translationY(topBar.height.toFloat())
-    .setInterpolator(AccelerateInterpolator())
-    .setDuration(600)
-    .start()
-    bottomBar.animate()
-    .alpha(1f)
-    .translationY(0f)
-    // .translationY(-bottomBar.height.toFloat())
-    .setInterpolator(AccelerateInterpolator())
+    // .translationY(-topBar.height.toFloat())
+    .setInterpolator(DecelerateInterpolator())
     .setDuration(600)
     .withEndAction {
+      topBar.animate().alpha(1f).setDuration(600).start()
       topBar.isVisible = true
+      isUiVisible = true
+    }
+    .start()
+    bottomBar.animate()
+    .alpha(0f)
+    .translationY(0f)
+    // .translationY(-bottomBar.height.toFloat())
+    .setInterpolator(DecelerateInterpolator())
+    .setDuration(600)
+    .withEndAction {
+      bottomBar.animate().alpha(1f).setDuration(600).start()
+      // topBar.isVisible = true
       bottomBar.isVisible = true
       isUiVisible = true
     }
@@ -496,13 +505,12 @@ class ImgFrg : Fragment() {
       btnMirrorV,
       btnMirrorH,
       btnRotateR,
-      
-      btnOrientation,
+      btnDel,
+      btnSlideshow,
       btnEnhance,
       btnRotateL,
-      // btnDel,
       btnInfo,
-      btnSlideshow
+      btnOrientation,
     )
     // Create FloatMenu
     fabMenu = FloatMenu(container, btnParent, children).apply {
@@ -514,11 +522,11 @@ class ImgFrg : Fragment() {
         FloatMenu.ChildPosition.TOP,
         FloatMenu.ChildPosition.TOP,
         FloatMenu.ChildPosition.TOP_CENTER,
-        // FloatMenu.ChildPosition.TOP_CENTER,
+        FloatMenu.ChildPosition.TOP_CENTER,
         FloatMenu.ChildPosition.CENTER,
         FloatMenu.ChildPosition.CENTER,
         FloatMenu.ChildPosition.BOTTOM_CENTER,
-        FloatMenu.ChildPosition.BOTTOM,
+        FloatMenu.ChildPosition.BOTTOM_CENTER,
         FloatMenu.ChildPosition.BOTTOM
       )
       setChildPositions(positions)
@@ -550,7 +558,7 @@ class ImgFrg : Fragment() {
     }
     btnEnhance.setOnClickListener { toggleAutoEnhance() }
     btnSlideshow.setOnClickListener { askForSlideShowInterval() }
-    // btnDel.setOnClickListener { confirmDeleteImage() }
+    btnDel.setOnClickListener { confirmDeleteImage() }
     btnInfo.setOnClickListener { showImageInfo() }
     btnMirrorH.setOnClickListener {
       val page = adapter?.getZoomablePageAt(viewPagerImg.currentItem)

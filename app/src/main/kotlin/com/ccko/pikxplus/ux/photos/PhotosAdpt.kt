@@ -1,4 +1,6 @@
+@file:Suppress("kt.unusedParameter", "kt.usePropertyAccess")
 package com.ccko.pikxplus.ux.photos
+import android.graphics.Bitmap
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -8,6 +10,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.request.RequestOptions
 import com.ccko.pikxplus.R
 import com.ccko.pikxplus.shared.data.MediaItems
 import java.util.Locale
@@ -35,12 +38,10 @@ class PhotosAdpt(
     /** Base span units for mosaic layout (GridLayoutManager spanCount). */
     const val MOSAIC_SPAN_UNITS = 6
   }
-
   sealed class Row {
     data class Media(val item: MediaItems, val mediaIndex: Int) : Row()
     data class DateHeader(val label: String) : Row()
   }
-
   private var mediaList: List<MediaItems> = emptyList()
   private var rows: List<Row> = emptyList()
   private var albumName: String? = null
@@ -51,6 +52,7 @@ class PhotosAdpt(
   private var currentViewingIndex = -1 // Index of the item currently open in ImgFrg (-1 = none)
   // Thumbnail quality from settings: "low"=30, "medium"=60, "high"=100
   private var thumbnailQuality = 60
+  private val  staticOptions = RequestOptions().decode(Bitmap::class.java) // Forces static decoding
   // ===== PUBLIC API =====
   fun submitList(newList: List<MediaItems>, albumName: String? = null) {
     mediaList = newList
@@ -79,7 +81,6 @@ class PhotosAdpt(
     if (modeChanged) notifyDataSetChanged()
     else if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
   }
-
   private fun rebuildRows() {
     if (!showDateSeparators || mediaList.isEmpty()) {
       rows = mediaList.mapIndexed { i, item -> Row.Media(item, i) }
@@ -97,7 +98,6 @@ class PhotosAdpt(
     }
     rows = built
   }
-
   private fun dateLabelFor(epochSeconds: Long): String {
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = epochSeconds * 1000L }
     val today = java.util.Calendar.getInstance()
@@ -106,16 +106,14 @@ class PhotosAdpt(
       isSameDay(cal, today) -> "Today"
       isSameDay(cal, yesterday) -> "Yesterday"
       cal.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR) ->
-        java.text.SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(cal.time)
+      java.text.SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(cal.time)
       else ->
-        java.text.SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(cal.time)
+      java.text.SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(cal.time)
     }
   }
-
   private fun isSameDay(a: java.util.Calendar, b: java.util.Calendar): Boolean =
-    a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
-      a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
-
+  a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+  a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
   /**
    * Span size for GridLayoutManager.
    * Grid + Mosaic: one column unit per media cell (same density).
@@ -197,7 +195,7 @@ class PhotosAdpt(
           val view = inflater.inflate(R.layout.item_date_header, parent, false)
           // Full-width under StaggeredGridLayoutManager (mosaic mode)
           (view.layoutParams as? androidx.recyclerview.widget.StaggeredGridLayoutManager.LayoutParams)
-            ?.isFullSpan = true
+          ?.isFullSpan = true
           DateHeaderVH(view)
         }
         TYPE_STRIP -> {
@@ -217,7 +215,7 @@ class PhotosAdpt(
         is DateHeaderVH -> {
           val row = rows.getOrNull(position) as? Row.DateHeader ?: return
           (holder.itemView.layoutParams as? androidx.recyclerview.widget.StaggeredGridLayoutManager.LayoutParams)
-            ?.isFullSpan = true
+          ?.isFullSpan = true
           holder.bind(row.label)
         }
         is GridViewHolder -> {
@@ -238,7 +236,6 @@ class PhotosAdpt(
       Log.e(TAG, "onBindViewHolder failed at position=$position", e)
     }
   }
-
   inner class DateHeaderVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
     private val title: TextView = itemView as TextView
     fun bind(label: String) {
@@ -261,7 +258,6 @@ class PhotosAdpt(
         }
       }
     }
-    // @Suppress("DEPRECATION")
     fun bind(item: MediaItems, position: Int, isCurrentlyViewing: Boolean) {
       when {
         item.isVideo() -> {
@@ -283,7 +279,6 @@ class PhotosAdpt(
       } else {
         videoDuration.visibility = View.GONE
       }
-
       // Mosaic: equal column width, height from image aspect ratio.
       // Grid: 1:1 is enforced by the layout's dimensionRatio.
       if (viewMode == PhotoViewMode.MOSAIC) {
@@ -296,34 +291,34 @@ class PhotosAdpt(
           itemView.layoutParams = lp
         }
       }
-
       val thumbSize = when {
         viewMode == PhotoViewMode.MOSAIC -> 120
         currentSpanCount <= 2 -> 240
         currentSpanCount <= 4 -> 120
         else -> 120
       }
+
       val thumbnailRequest = Glide.with(itemView.context).load(item.uri)
       if (item.isVideo()) thumbnailRequest.frame(0)
       thumbnailRequest
-        .dontAnimate()
-        .override(thumbSize, thumbSize)
-        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-        // .fitCenter()
-        .optionalCenterCrop()
-        // .thumbnail(0.1f)
-        .placeholder(R.drawable.thumbnail_placeholder)
-        .useAnimationPool(true)
-        .encodeQuality(thumbnailQuality)
-        .into(thumbnail)
+      // .dontAnimate()
+      .apply(staticOptions)
+      .override(thumbSize, thumbSize)
+      .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+      .centerInside()
+      .optionalFitCenter()
+      // .sizeMultiplier(0.5f)
+      .placeholder(R.drawable.thumbnail_placeholder)
+      // .useAnimationPool(true)
+      .encodeQuality(thumbnailQuality)
+      .into(thumbnail)
     }
-
     /** Set mosaic cell height from media aspect, clamped for extreme ratios. */
     private fun applyMosaicHeight(item: MediaItems) {
       val parent = itemView.parent as? ViewGroup
       val span = currentSpanCount.coerceAtLeast(2)
       val available = parent?.width?.takeIf { it > 0 }
-        ?: itemView.resources.displayMetrics.widthPixels
+      ?: itemView.resources.displayMetrics.widthPixels
       val colW = (available / span).coerceAtLeast(1)
       val w = item.width.coerceAtLeast(1)
       val h = item.height.coerceAtLeast(1)
@@ -361,7 +356,6 @@ class PhotosAdpt(
         }
       }
     }
-    // @Suppress("DEPRECATION")
     fun bind(item: MediaItems, position: Int, isCurrentlyViewing: Boolean) {
       title.visibility = View.VISIBLE
       title.text = item.name
@@ -393,16 +387,14 @@ class PhotosAdpt(
       val thumbnailRequest = Glide.with(itemView.context).load(item.uri)
       if (item.isVideo()) thumbnailRequest.frame(0)
       thumbnailRequest
-      .dontAnimate()
+      // .dontAnimate()
+      .apply(staticOptions)
       .override(120, 120)
       .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-      // .fitCenter()
       .optionalCenterCrop()
-      // .thumbnail(0.1f)
       .placeholder(R.drawable.thumbnail_placeholder)
-      .useAnimationPool(true)
+      // .useAnimationPool(true)
       .encodeQuality(thumbnailQuality)
-      // .placeholder(R.drawable.ic_broken_image)
       .into(thumbnail)
     }
     private fun buildDetailsText(item: MediaItems): String {
@@ -436,20 +428,19 @@ class PhotosAdpt(
         if (pos != RecyclerView.NO_POSITION) onMediaClick(pos)
       }
     }
-    // @Suppress("DEPRECATION")
     fun bind(item: MediaItems, isCurrentlyViewing: Boolean) {
       selectedBorder.visibility = if (isCurrentlyViewing) View.VISIBLE else View.GONE
       val thumbnailRequest = Glide.with(itemView.context).load(item.uri)
       if (item.isVideo()) thumbnailRequest.frame(0)
       thumbnailRequest
-      .dontAnimate()
+      // .dontAnimate()
+      .apply(staticOptions)
       .override(120, 120)
       .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-      // .fitCenter()
       .optionalCenterCrop()
-      // .thumbnail(0.1f)
+      .optionalFitCenter()
       .placeholder(R.drawable.thumbnail_placeholder)
-      .useAnimationPool(true)
+      // .useAnimationPool(true)
       .encodeQuality(thumbnailQuality)
       .into(thumbnail)
     }

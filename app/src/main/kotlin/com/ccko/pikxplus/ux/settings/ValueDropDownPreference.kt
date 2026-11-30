@@ -29,22 +29,25 @@ class ValueDropDownPreference @JvmOverloads constructor(
   init {
     // Inject our reusable widget layout (value + arrow) into the right side of the row
     widgetLayoutResource = R.layout.preference_widget_dropdown_value
-    // Read entries and entryValues from XML attributes
-    val a = context.obtainStyledAttributes(attrs, androidx.preference.R.styleable.ListPreference)
-    entries = a.getTextArray(androidx.preference.R.styleable.ListPreference_entries)
-    entryValues = a.getTextArray(androidx.preference.R.styleable.ListPreference_entryValues)
-    a.recycle()
+
+    // Note: entries and entryValues will be set automatically by the Preference base class
+    // when the preference is initialized from XML attributes (android:entries, android:entryValues).
+    // However, since we're a custom Preference (not ListPreference), we need to explicitly
+    // read them via the styleable to make them available for our custom dropdown.
+    if (attrs != null) {
+      val typedArray = context.obtainStyledAttributes(attrs, R.styleable.ListPreference)
+      val entriesResId = typedArray.getResourceId(R.styleable.ListPreference_entries, 0)
+      val entryValuesResId = typedArray.getResourceId(R.styleable.ListPreference_entryValues, 0)
+      typedArray.recycle()
+
+      if (entriesResId != 0) {
+        entries = context.resources.getTextArray(entriesResId)
+      }
+      if (entryValuesResId != 0) {
+        entryValues = context.resources.getTextArray(entryValuesResId)
+      }
+    }
   }
-     /*
-  init {
-    // Inject our reusable widget layout (value + arrow) into the right side of the row
-    widgetLayoutResource = R.layout.preference_widget_dropdown_value
-    // Read entries and entryValues from XML attributes
-    val a = context.obtainStyledAttributes(attrs, com.ccko.pikxplus.R.styleable.ListPreference)
-    entries = a.getTextArray(com.ccko.pikxplus.R.styleable.ListPreference_entries)
-    entryValues = a.getTextArray(com.ccko.pikxplus.R.styleable.ListPreference_entryValues)
-    a.recycle()
-  }*/
   override fun onGetDefaultValue(a: TypedArray, index: Int): Any? {
     return a.getString(index)
   }
@@ -79,8 +82,8 @@ class ValueDropDownPreference @JvmOverloads constructor(
     }
     // Rounded corners background
     val bg = GradientDrawable().apply {
-      setColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.WHITE))
-      // setColor(MaterialColors.getColor(context, Color.BLACK, Color.WHITE))
+      // setColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.WHITE))
+      setColor(MaterialColors.getColor(context, com.ccko.pikxplus.R.color.surface_card, Color.WHITE))
       cornerRadius = 16f * context.resources.displayMetrics.density
     }
     popup.setBackgroundDrawable(bg)

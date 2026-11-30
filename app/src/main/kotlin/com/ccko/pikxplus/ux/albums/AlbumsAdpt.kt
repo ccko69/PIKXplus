@@ -1,4 +1,7 @@
+@file:Suppress("kt.usePropertyAccess")
+
 package com.ccko.pikxplus.ux.albums
+import android.graphics.Bitmap
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,6 +12,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.request.RequestOptions
 import com.ccko.pikxplus.R
 import com.ccko.pikxplus.shared.data.AlbumInfo
 class AlbumsAdpt(
@@ -173,17 +177,21 @@ class AlbumsAdpt(
         if (inSelect) {
             bookmarkIndicator.visibility = View.VISIBLE
             visibilityIndicator.visibility = View.VISIBLE
-            positionIndicator(bookmarkIndicator, center = false, end = true)
-            positionIndicator(visibilityIndicator, center = false, start = true)
+            positionIndicator(bookmarkIndicator, center = true, end = true)
+            positionIndicator(visibilityIndicator, center = true, start = true)
             // positionIndicator(visibilityIndicator, center = false, end = true)
             val prim = itemView.context.getColor(R.color.clr_Prim)
             val white = itemView.context.getColor(R.color.white)
             bookmarkIndicator.setColorFilter(if (album.isBookmarked) prim else white)
-            bookmarkIndicator.setMinimumHeight(48); bookmarkIndicator.setMinimumWidth(48)
-            bookmarkIndicator.setPadding(0, 12, 45, 0)
+            bookmarkIndicator.setTranslationY(0.5f); bookmarkIndicator.setTranslationX(-2f)
+            bookmarkIndicator.setScaleY(1.3f);       bookmarkIndicator.setScaleX(1.3f)
+            // bookmarkIndicator.setMinimumHeight(48); bookmarkIndicator.setMinimumWidth(48)
+            // bookmarkIndicator.setPadding(0, 30, 60, 0)
             visibilityIndicator.setColorFilter(if (album.isHidden) prim else white)
-            visibilityIndicator.setMinimumHeight(48); visibilityIndicator.setMinimumWidth(48)
-            visibilityIndicator.setPadding(60, 12, 0, 0)
+            visibilityIndicator.setTranslationY(0.5f); visibilityIndicator.setTranslationX(2f)
+            visibilityIndicator.setScaleY(1.3f);       visibilityIndicator.setScaleX(1.3f)
+            // visibilityIndicator.setMinimumHeight(48); visibilityIndicator.setMinimumWidth(48)
+            // visibilityIndicator.setPadding(60, 30, 0, 0)
             
         } else {
             bookmarkIndicator.visibility = if (album.isBookmarked) View.VISIBLE else View.GONE
@@ -220,6 +228,7 @@ class AlbumsAdpt(
         videoCount.text = album.videoCount.toString()
         setViewsVisibility(hasVideos, videoCount, videoIcon, videoCountContainer)
         // --- MODE SPECIFIC UI ---
+        val staticOptions = RequestOptions().decode(Bitmap::class.java) // Forces static decoding
         if (isGrid) {
             albumName.textSize = 12f
             albumName.maxLines = 1
@@ -228,15 +237,13 @@ class AlbumsAdpt(
             storageIcon.visibility = View.GONE
             Glide.with(albumThumbnail.context)
                 .load(album.thumbnailUri)
-                .dontAnimate()
+                .apply(staticOptions)
                 .override(240, 240)
                 .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
                 .centerCrop()
+                .optionalCenterInside()
                 .optionalFitCenter()
-                // .thumbnail(0.1f)
-                .useAnimationPool(true)
                 .encodeQuality(60)
-                // .placeholder(R.drawable.ic_broken_image)
                 .into(albumThumbnail)
             
             val lp = albumContainer.layoutParams
@@ -247,15 +254,12 @@ class AlbumsAdpt(
             storageIcon.setImageResource(if (album.isOnSdCard) R.drawable.ic_sd_card else R.drawable.ic_internal_storage)
             Glide.with(albumThumbnail.context)
                 .load(album.thumbnailUri)
-                .dontAnimate()
+                .apply(staticOptions)
                 .override(240, 240)
                 .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
                 .centerCrop()
                 .optionalFitCenter()
-                // .thumbnail(0.1f)
-                .useAnimationPool(true)
                 .encodeQuality(60)
-                // .placeholder(R.drawable.ic_broken_image)
                 .into(albumThumbnail)
             
             val lp = albumContainer.layoutParams
@@ -302,8 +306,8 @@ class AlbumsAdpt(
       } else if (lp is FrameLayout.LayoutParams) {
         lp.gravity = when {
           center -> android.view.Gravity.CENTER
-          end -> android.view.Gravity.CENTER or android.view.Gravity.END
-          else -> android.view.Gravity.CENTER or android.view.Gravity.START
+          end -> android.view.Gravity.TOP or android.view.Gravity.END
+          else -> android.view.Gravity.TOP or android.view.Gravity.START
           // end -> android.view.Gravity.TOP or android.view.Gravity.END
           // else -> android.view.Gravity.TOP or android.view.Gravity.START
           
