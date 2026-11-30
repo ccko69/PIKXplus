@@ -51,8 +51,8 @@ jobs:
       - name: Decode release keystore
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
         run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pikxplus-release-key.jks"
-          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/pikxplus-release-key.jks" >> "$GITHUB_ENV"
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pikxplus-release.jks"
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/pikxplus-release.jks" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
