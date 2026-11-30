@@ -1,6 +1,6 @@
 plugins {
   alias(libs.plugins.android.application) // agp: 8.13.0
-  alias(libs.plugins.kotlin.android) // kotlin: 2.1.0
+ // alias(libs.plugins.kotlin.android) // kotlin: 2.1.0
   alias(libs.plugins.kotlin.parcelize)
 }
 
