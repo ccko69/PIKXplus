@@ -52,16 +52,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Decode release keystore2
-        if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
-        shell: bash
-        run: |
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pikxplus-release.jks"
-          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/pikxplus-release.jks" >> "$GITHUB_ENV"
-          keytool -genkey -v -keystore "$RELEASE_KEYSTORE_BASE64" -keyalg RSA -keysize 2048 -validity 9125 \
-            -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" > /dev/null
-          echo "Keystore decoded and alias verified."
-          
       - name: Decode release keystore
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
         shell: bash
