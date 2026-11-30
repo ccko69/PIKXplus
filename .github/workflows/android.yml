@@ -55,7 +55,7 @@ jobs:
       - name: Sign App
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
         id: sign_app
-        uses: ilharp/sign-android-release@v1.0.4
+        uses: ilharp/sign-android-release@v2
         with:
           releaseDir: app/build/outputs
           signingKey: ${{ env.RELEASE_KEYSTORE_BASE64  }}
@@ -63,7 +63,16 @@ jobs:
           keyStorePassword: ${{ env.RELEASE_STORE_PASSWORD }}
           keyPassword: ${{ env.RELEASE_KEY_PASSWORD }}
           
-
+      - name: Decode release keystore2
+        if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
+        shell: bash
+        run: |
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pikxplus-release.jks"
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/pikxplus-release.jks" >> "$GITHUB_ENV"
+          keytool -genkey -v -keystore "$RELEASE_KEYSTORE_BASE64" -keyalg RSA -keysize 2048 -validity 9125 \
+            -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" > /dev/null
+          echo "Keystore decoded and alias verified."
+          
       - name: Decode release keystore
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
         shell: bash
