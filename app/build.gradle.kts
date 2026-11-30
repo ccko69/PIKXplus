@@ -63,6 +63,7 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    isCoreLibraryDesugaringEnabled = true 
   }
 
   sourceSets { getByName("main") { java.srcDirs("src/main/java") } }
@@ -76,6 +77,7 @@ dependencies {
   implementation(libs.glide)
   implementation("com.github.zjupure:webpdecoder:2.8.5.0.9")
   annotationProcessor(libs.glide.compiler)
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") 
 
   // Core AndroidX
   implementation("androidx.core:core-ktx:1.17.0")
@@ -86,7 +88,6 @@ dependencies {
   implementation("androidx.fragment:fragment-ktx:1.6.2")
 
   implementation("androidx.preference:preference-ktx:1.2.1")
-
   // Material Design
   implementation("com.google.android.material:material:1.14.0")
   // Lifecycle & ViewModel
