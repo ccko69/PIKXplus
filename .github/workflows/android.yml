@@ -52,6 +52,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Sign App
+        if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
+        id: sign_app
+        uses: ilharp/sign-android-release@v1.0.4
+        with:
+          releaseDir: app/build/outputs
+          signingKey: ${{ env.RELEASE_KEYSTORE_BASE64  }}
+          keyAlias: ${{ env.RELEASE_KEY_ALIAS }}
+          keyStorePassword: ${{ env.RELEASE_STORE_PASSWORD }}
+          keyPassword: ${{ env.RELEASE_KEY_PASSWORD }}
+          
+
       - name: Decode release keystore
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' && env.RELEASE_STORE_PASSWORD != '' && env.RELEASE_KEY_ALIAS != '' && env.RELEASE_KEY_PASSWORD != '' }}
         shell: bash
