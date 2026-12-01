@@ -49,6 +49,7 @@ fun PhotosFrg.setupFastScrollerUi(recyclerView: RecyclerView) {
     setSize((20 * density).toInt(), (44 * density).toInt()) // 20dp wide, 44dp tall
   }
   FastScrollerBuilder(recyclerView)
+  .apply{animHelper}
   .useDefaultStyle()
   .setPadding(0, 8, 12, 8)
   .setTrackDrawable(trackDrawable)
@@ -84,18 +85,15 @@ fun PhotosFrg.initHeaderUi(
     val headerRequest = Glide.with(context).load(firstItem.uri)
     if (firstItem.isVideo()) headerRequest.frame(0)
     headerRequest
-    // .dontAnimate()
     .apply(staticOptions)
     .override(800, 800)
     .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
     // .optionalCenterInside()
     // .dontTransform()
     // .optionalTransform(DownsampleStrategy.CENTER_OUTSIDE)
-    .downsample(DownsampleStrategy.CENTER_OUTSIDE)
     // .centerCrop()
     // .optionalFitCenter()
-    // .thumbnail(0.1f)
-    // .useAnimationPool(true)
+    .downsample(DownsampleStrategy.FIT_CENTER)
     .encodeQuality(60)
     .placeholder(R.drawable.thumbnail_placeholder)
     .into(headerImage)

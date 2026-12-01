@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="wrap_content"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:background="?attr/selectableItemBackground"
+  android:gravity="center_vertical"
+  android:minHeight="?android:attr/listPreferredItemHeightSmall"
+  android:padding="16dp">
+  <TextView
+    android:id="@android:id/text1"
+    android:layout_width="0dp"
     android:layout_height="wrap_content"
-    android:minHeight="?android:attr/listPreferredItemHeightSmall"
-    android:gravity="center_vertical"
-    android:padding="16dp"
-    android:background="?attr/selectableItemBackground">
-    <TextView
-        android:id="@android:id/text1"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:minWidth="180dp"
-        android:maxLines="1"
-        android:text="important text"
-        android:textAppearance="?android:attr/textAppearanceListItemSmall"
-        android:textColor="@color/white" />
-    <ImageView
-        android:id="@+id/spinner_check"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_gravity="right"
-        android:layout_marginStart="8dp"
-        android:src="@drawable/ic_check"
-        android:visibility="gone"
-        app:tint="?attr/colorPrimary" />
+    android:layout_weight="1"
+    android:maxLines="1"
+    android:minWidth="180dp"
+    android:text="important text"
+    android:textAppearance="?android:attr/textAppearanceListItemSmall"
+    android:textColor="@color/white"/>
+  <ImageView
+    android:id="@+id/spinner_check"
+    android:layout_width="24dp"
+    android:layout_height="24dp"
+    android:layout_gravity="right"
+    android:layout_marginStart="8dp"
+    android:src="@drawable/ic_check"
+    android:visibility="gone"
+    app:tint="?attr/colorPrimary"/>
 </LinearLayout>

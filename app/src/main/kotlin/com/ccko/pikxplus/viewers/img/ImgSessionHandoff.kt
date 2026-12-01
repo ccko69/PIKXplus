@@ -2,6 +2,8 @@ package com.ccko.pikxplus.viewers.img
 
 import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.data.MediaBrowseFilter
+import com.ccko.pikxplus.shared.data.MediaCursor
+import com.ccko.pikxplus.shared.data.PagedSort
 /**
  * One-shot handoff of an in-app image session from Photos → ImageViewerActivity.
  * Avoids stuffing large parcelable lists through the Intent binder.
@@ -16,8 +18,9 @@ object ImgSessionHandoff {
     val folderName: String?,
     val totalCount: Int,
     val hasMore: Boolean,
-    val beforeDateModified: Long?,
-    val beforeId: String?,
+    /** Last item already loaded, in [sort] order; the viewer pages on from here. */
+    val cursor: MediaCursor?,
+    val sort: PagedSort,
     val filter: MediaBrowseFilter?
   )
   @Volatile
@@ -31,8 +34,8 @@ object ImgSessionHandoff {
     folderName: String?,
     totalCount: Int,
     hasMore: Boolean,
-    beforeDateModified: Long?,
-    beforeId: String?,
+    cursor: MediaCursor?,
+    sort: PagedSort,
     filter: MediaBrowseFilter?
   ) {
     pending = Payload(
@@ -43,8 +46,8 @@ object ImgSessionHandoff {
       folderName = folderName,
       totalCount = totalCount,
       hasMore = hasMore,
-      beforeDateModified = beforeDateModified,
-      beforeId = beforeId,
+      cursor = cursor,
+      sort = sort,
       filter = filter
     )
   }

@@ -301,15 +301,12 @@ class PhotosAdpt(
       val thumbnailRequest = Glide.with(itemView.context).load(item.uri)
       if (item.isVideo()) thumbnailRequest.frame(0)
       thumbnailRequest
-      // .dontAnimate()
       .apply(staticOptions)
       .override(thumbSize, thumbSize)
       .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
       .centerInside()
       .optionalFitCenter()
-      // .sizeMultiplier(0.5f)
       .placeholder(R.drawable.thumbnail_placeholder)
-      // .useAnimationPool(true)
       .encodeQuality(thumbnailQuality)
       .into(thumbnail)
     }
@@ -387,13 +384,11 @@ class PhotosAdpt(
       val thumbnailRequest = Glide.with(itemView.context).load(item.uri)
       if (item.isVideo()) thumbnailRequest.frame(0)
       thumbnailRequest
-      // .dontAnimate()
       .apply(staticOptions)
       .override(120, 120)
       .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
       .optionalCenterCrop()
       .placeholder(R.drawable.thumbnail_placeholder)
-      // .useAnimationPool(true)
       .encodeQuality(thumbnailQuality)
       .into(thumbnail)
     }
@@ -433,14 +428,12 @@ class PhotosAdpt(
       val thumbnailRequest = Glide.with(itemView.context).load(item.uri)
       if (item.isVideo()) thumbnailRequest.frame(0)
       thumbnailRequest
-      // .dontAnimate()
       .apply(staticOptions)
       .override(120, 120)
       .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
       .optionalCenterCrop()
       .optionalFitCenter()
       .placeholder(R.drawable.thumbnail_placeholder)
-      // .useAnimationPool(true)
       .encodeQuality(thumbnailQuality)
       .into(thumbnail)
     }

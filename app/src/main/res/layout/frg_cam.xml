@@ -1,46 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_height="match_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/CamRoot"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@color/surface_card_translucent"
+  android:fitsSystemWindows="false"
+  android:orientation="vertical">
+  <TextView
+    android:id="@+id/CamTitle"
+    style="@style/DrkShdwR3x1y1"
     android:layout_width="match_parent"
-    android:background="@color/surface_card_translucent"
-    android:orientation="vertical"
+    android:layout_height="80dp"
+    android:layout_gravity="top|start"
+    android:background="@drawable/gradient_top2bottom_fade"
     android:fitsSystemWindows="false"
-    android:id="@+id/CamRoot">
+    android:padding="16dp"
+    android:text="Camera"
+    android:textColor="#FFFFFF"
+    android:textSize="20sp"
+    android:textStyle="bold"/>
+  <LinearLayout
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:layout_gravity="center"
+    android:layout_weight="1"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp">
     <TextView
-        android:layout_height="80dp"
-        android:layout_width="match_parent"
-        android:background="@drawable/gradient_top2bottom_fade"
-        android:padding="16dp"
-        android:textSize="20sp"
-        android:fitsSystemWindows="false"
-        android:textColor="#FFFFFF"
-        style="@style/DrkShdwR3x1y1"
-        android:layout_gravity="top|start"
-        android:id="@+id/CamTitle"
-        android:text="Camera"
-        android:textStyle="bold" />
-    <LinearLayout
-        android:layout_height="match_parent"
-        android:layout_width="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:gravity="center"
-        android:layout_weight="1"
-        android:layout_gravity="center">
-        <TextView
-            android:layout_height="wrap_content"
-            android:layout_width="match_parent"
-            android:padding="16dp"
-            android:textSize="24sp"
-            android:textColor="#FFFFFF"
-            android:gravity="center"
-            style="@style/DrkShdwR3x1y1"
-            android:text="Camera is not ready yet."
-            android:textStyle="bold" />
-    </LinearLayout>
-    <!-- this is a temporary text view; it's supposed to work as internal Log. TODO: wire the `textLog` so it can be called from any activity/fragment. -->
+      style="@style/DrkShdwR3x1y1"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center"
+      android:padding="16dp"
+      android:text="Camera is not ready yet."
+      android:textColor="#FFFFFF"
+      android:textSize="24sp"
+      android:textStyle="bold"/>
+  </LinearLayout>
+  <!-- this is a temporary text view; it's supposed to work as internal Log. TODO: wire the `textLog` so it can be called from any activity/fragment. -->
   <!--  <com.google.android.material.textview.MaterialTextView
         android:layout_height="300dp"
         android:layout_width="match_parent"

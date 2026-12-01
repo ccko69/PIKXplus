@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    <!-- Brand crimson -->
-    <color name="clr_Prim">#FFB00020</color>
-    <color name="clr_PrimMid">#FF900020</color>
-    <color name="clr_PrimDark">#FF600020</color>
-    <color name="clr_PrimSoft">#33B00020</color>
-    <!-- Secondary: neutral grey (teal retired from chrome) -->
-    <color name="clr_Sec">#FFB2B2B2</color>
-    <color name="clr_SecDark">#FF757575</color>
-    <color name="colorPrimary">@color/clr_Prim</color>
-    <color name="colorPrimaryVariant">@color/clr_PrimDark</color>
-    <color name="colorOnPrimary">@color/white</color>
-    <color name="colorSecondary">@color/clr_Sec</color>
-    <color name="colorSecondaryVariant">@color/black</color>
-    <color name="colorOnSecondary">@color/white</color>
-    <color name="surface_bg">#FF000000</color>
-    <color name="surface_card">#FF161616</color>
-    <color name="surface_card_translucent">#CC161616</color>
-    <color name="surface_elevated">#FF1E1E1E</color>
-    <color name="surface_settings">#FF242424</color>
-    <color name="surface_scrim">#88000000</color>
-    <color name="highlight_overlay">#CC900020</color>
-    <color name="gry_darkP">#FF212121</color>
-    <color name="gry_dark">#FF424242</color>
-    <color name="gry_mid">#FF757575</color>
-    <color name="gry_light">#FFBDBDBD</color>
+  <color name="black">#FF000000</color>
+  <color name="white">#FFFFFFFF</color>
+  <!-- Brand crimson -->
+  <color name="clr_Prim">#FFB00020</color>
+  <color name="clr_PrimMid">#FF900020</color>
+  <color name="clr_PrimDark">#FF600020</color>
+  <color name="clr_PrimSoft">#33B00020</color>
+  <!-- Secondary: neutral grey (teal retired from chrome) -->
+  <color name="clr_Sec">#FFB2B2B2</color>
+  <color name="clr_SecDark">#FF757575</color>
+  <color name="colorPrimary">@color/clr_Prim</color>
+  <color name="colorPrimaryVariant">@color/clr_PrimDark</color>
+  <color name="colorOnPrimary">@color/white</color>
+  <color name="colorSecondary">@color/clr_Sec</color>
+  <color name="colorSecondaryVariant">@color/black</color>
+  <color name="colorOnSecondary">@color/white</color>
+  <color name="surface_bg">#FF000000</color>
+  <color name="surface_card">#FF161616</color>
+  <color name="surface_card_translucent">#CC161616</color>
+  <color name="surface_elevated">#FF1E1E1E</color>
+  <color name="surface_settings">#FF242424</color>
+  <color name="surface_scrim">#88000000</color>
+  <color name="highlight_overlay">#CC900020</color>
+  <color name="gry_darkP">#FF212121</color>
+  <color name="gry_dark">#FF424242</color>
+  <color name="gry_mid">#FF757575</color>
+  <color name="gry_light">#FFBDBDBD</color>
 </resources>

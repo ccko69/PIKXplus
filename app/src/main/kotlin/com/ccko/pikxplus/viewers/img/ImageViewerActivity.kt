@@ -56,8 +56,8 @@ class ImageViewerActivity : BaseViewerActivity() {
               folderName = handoff.folderName,
               totalCount = handoff.totalCount,
               hasMore = handoff.hasMore,
-              beforeDateModified = handoff.beforeDateModified,
-              beforeId = handoff.beforeId,
+              cursor = handoff.cursor,
+              sort = handoff.sort,
               filter = handoff.filter
             )
             hostFragment(handoff.initialIndex)

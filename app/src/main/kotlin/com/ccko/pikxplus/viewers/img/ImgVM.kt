@@ -6,7 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.ccko.pikxplus.MainActivity
 import com.ccko.pikxplus.shared.data.MSRepo
 import com.ccko.pikxplus.shared.data.MediaBrowseFilter
+import com.ccko.pikxplus.shared.data.MediaCursor
 import com.ccko.pikxplus.shared.data.MediaItems
+import com.ccko.pikxplus.shared.data.PagedSort
+import com.ccko.pikxplus.shared.data.lastPagedCursor
 import com.ccko.pikxplus.shared.utils.Constants
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,8 +54,8 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
   private var albumName: String? = null
   private var folderName: String? = null
   private var browseFilter: MediaBrowseFilter? = null
-  private var beforeDateCursor: Long? = null
-  private var beforeIdCursor: String? = null
+  private var pageCursor: MediaCursor? = null
+  private var pageSort: PagedSort = PagedSort.DEFAULT
 
   private val pageMutex = Mutex()
   private var prefetchJob: Job? = null
@@ -77,8 +80,8 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
     folderName: String? = null,
     totalCount: Int = media.size,
     hasMore: Boolean = false,
-    beforeDateModified: Long? = null,
-    beforeId: String? = null,
+    cursor: MediaCursor? = null,
+    sort: PagedSort = PagedSort.DEFAULT,
     filter: MediaBrowseFilter? = null
   ) {
     prefetchJob?.cancel()
@@ -86,8 +89,8 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
     this.albumName = albumName
     this.folderName = folderName
     this.browseFilter = filter
-    beforeDateCursor = beforeDateModified
-    beforeIdCursor = beforeId
+    pageCursor = cursor
+    pageSort = sort
     _totalCount.value = totalCount.coerceAtLeast(media.size)
     _hasMore.value = hasMore && media.size < _totalCount.value
     _mediaList.value = media
@@ -216,8 +219,8 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
         albumName = albumName,
         folderName = folderName,
         limit = batchSize,
-        beforeDateModified = beforeDateCursor,
-        beforeId = beforeIdCursor,
+        sort = pageSort,
+        cursor = pageCursor,
         filter = browseFilter
       )
       if (newItems.isEmpty()) {
@@ -232,12 +235,9 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
       }
       val merged = _mediaList.value + unique
       _mediaList.value = merged
-      val oldest = unique.minWithOrNull(
-        compareBy<MediaItems> { it.dateModified }.thenBy { it.id }
-      )
-      beforeDateCursor = oldest?.dateModified
-      beforeIdCursor = oldest?.id
-      _hasMore.value = merged.size < _totalCount.value && newItems.size >= batchSize / 2
+      // Advance past the whole returned page, in the same order the grid used.
+      pageCursor = lastPagedCursor(newItems, pageSort)
+      _hasMore.value = newItems.size >= batchSize
       // Keep totalCount as the max of MediaStore count and loaded size
       if (merged.size > _totalCount.value) _totalCount.value = merged.size
       return true

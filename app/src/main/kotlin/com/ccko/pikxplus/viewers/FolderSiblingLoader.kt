@@ -2,7 +2,10 @@ package com.ccko.pikxplus.viewers
 import android.content.ContentResolver
 import android.net.Uri
 import com.ccko.pikxplus.shared.data.MSRepo
+import com.ccko.pikxplus.shared.data.MediaCursor
 import com.ccko.pikxplus.shared.data.MediaItems
+import com.ccko.pikxplus.shared.data.PagedSort
+import com.ccko.pikxplus.shared.data.lastPagedCursor
 import com.ccko.pikxplus.shared.utils.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,8 +29,9 @@ object FolderSiblingLoader {
     val folderName: String?,
     val totalCount: Int,
     val hasMore: Boolean,
-    val beforeDateModified: Long?,
-    val beforeId: String?
+    /** Last row read from MediaStore, in [sort] order; later pages continue after it. */
+    val cursor: MediaCursor?,
+    val sort: PagedSort
   )
   suspend fun load(
     resolver: ContentResolver,
@@ -35,6 +39,7 @@ object FolderSiblingLoader {
     uri: Uri,
     imagesOnly: Boolean
   ): Session = withContext(Dispatchers.IO) {
+    val sort = PagedSort.DEFAULT
     val seed = MediaItems.fromUri(uri, resolver)
     ?: return@withContext Session(
       items = emptyList(),
@@ -44,8 +49,8 @@ object FolderSiblingLoader {
       folderName = null,
       totalCount = 0,
       hasMore = false,
-      beforeDateModified = null,
-      beforeId = null
+      cursor = null,
+      sort = sort
     )
     val folder = seed.relativePath
     val albumName = seed.bucketName
@@ -66,8 +71,8 @@ object FolderSiblingLoader {
         folderName = folder,
         totalCount = 1,
         hasMore = false,
-        beforeDateModified = null,
-        beforeId = null
+        cursor = null,
+        sort = sort
       )
     }
     val total = try {
@@ -81,8 +86,8 @@ object FolderSiblingLoader {
         albumName = albumName,
         folderName = folder,
         limit = Constants.BATCH_SIZE.coerceAtLeast(50),
-        beforeDateModified = null,
-        beforeId = null
+        sort = sort,
+        cursor = null
       )
     } catch (_: Exception) {
       emptyList()
@@ -104,9 +109,6 @@ object FolderSiblingLoader {
     val startIndex = items.indexOfFirst {
       it.uri == seed.uri || it.id == seed.id || it.uri.toString() == uri.toString()
     }.coerceAtLeast(0)
-    val oldest = items.minWithOrNull(
-      compareBy<MediaItems> { it.dateModified }.thenBy { it.id }
-    )
     Session(
       items = items,
       startIndex = startIndex,
@@ -115,8 +117,9 @@ object FolderSiblingLoader {
       folderName = folder,
       totalCount = total.coerceAtLeast(items.size),
       hasMore = items.size < total,
-      beforeDateModified = oldest?.dateModified,
-      beforeId = oldest?.id
+      // Based on the rows actually read, not the type-filtered view of them.
+      cursor = lastPagedCursor(firstPage, sort),
+      sort = sort
     )
   }
 }
