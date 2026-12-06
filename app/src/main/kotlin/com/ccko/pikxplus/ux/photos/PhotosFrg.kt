@@ -332,6 +332,7 @@ class PhotosFrg : Fragment() {
     .setPadding(0, 8, 12, 8)
     .setTrackDrawable(trackDrawable)
     .setThumbDrawable(thumbDrawable)
+    .apply {animHelper}
     // .setAnimationHelper(animHelper)
     .build()
   }
@@ -663,14 +664,15 @@ class PhotosFrg : Fragment() {
     val check = content.findViewById<ImageView>(R.id.check_random)
     val active = photosViewModel.getCurrentSortMode() == PhotosVM.SortMode.RANDOM
     check?.alpha = if (active) 1f else 0f
-    val supported = photosViewModel.isSortSupported(PhotosVM.SortMode.RANDOM)
-    row.alpha = if (supported) 1f else DISABLED_SORT_ALPHA
+    // val supported = photosViewModel.isSortSupported(PhotosVM.SortMode.RANDOM)
+    // row.alpha = if (supported) 1f else DISABLED_SORT_ALPHA
     row.setOnClickListener {
-      if (!supported) {
+      /*if (!supported) {
         showSortUnavailableHint()
         return@setOnClickListener
-      }
+      }*/
       if (!photosViewModel.setSortMode(PhotosVM.SortMode.RANDOM)) return@setOnClickListener
+      // photosViewModel.setSortMode(PhotosVM.SortMode.RANDOM)
       saveSortMode(PhotosVM.SortMode.RANDOM)
       hasScrolledToTopOnce = false
       floatingWindow?.updateContent { newContent ->
@@ -712,14 +714,15 @@ class PhotosFrg : Fragment() {
     val isCurrent = currentMode == ascMode || currentMode == descMode
     arrow.rotation = if (currentMode == ascMode) 0f else 180f
     arrow.alpha = if (isCurrent) 1.0f else 0f
-    val supported = photosViewModel.isSortSupported(ascMode)
-    row.alpha = if (supported) 1f else DISABLED_SORT_ALPHA
+    // val supported = photosViewModel.isSortSupported(ascMode)
+    // row.alpha = if (supported) 1f else DISABLED_SORT_ALPHA
     row.setOnClickListener {
-      if (!supported) {
+      /* if (!supported) {
         showSortUnavailableHint()
         return@setOnClickListener
-      }
+      } */
       val newMode = if (photosViewModel.getCurrentSortMode() == ascMode) descMode else ascMode
+      // photosViewModel.setSortMode(newMode)
       if (!photosViewModel.setSortMode(newMode)) return@setOnClickListener
       saveSortMode(newMode)
       hasScrolledToTopOnce = false

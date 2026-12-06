@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers.img
-
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -18,7 +17,6 @@ import com.ccko.pikxplus.viewers.ViewerIntents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
 /**
  * Dedicated image viewer host (Phase 3).
  *
@@ -29,14 +27,12 @@ import kotlinx.coroutines.withContext
  * Reuses [ImgFrg] / [ImgVM] rather than reimplementing controls.
  */
 class ImageViewerActivity : BaseViewerActivity() {
-
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     // Viewers can start without MainActivity — prefs must still be ready
     com.ccko.pikxplus.MainActivity.initPrefs(this)
     setContentView(R.layout.activity_image_viewer)
     applyImmersive()
-
     if (savedInstanceState == null) {
       if (intent?.action == Intent.ACTION_VIEW) ImgSessionHandoff.clear()
       when {
@@ -69,7 +65,6 @@ class ImageViewerActivity : BaseViewerActivity() {
       }
     }
   }
-
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
@@ -79,7 +74,6 @@ class ImageViewerActivity : BaseViewerActivity() {
       openFromExternalUri(data)
     }
   }
-
   private fun openFromExternalUri(uri: Uri) {
     // Best-effort persistable grant for long-lived access
     try {
@@ -88,7 +82,6 @@ class ImageViewerActivity : BaseViewerActivity() {
         Intent.FLAG_GRANT_READ_URI_PERMISSION
       )
     } catch (_: SecurityException) { /* not persistable — fine */ }
-
     // Single-item open only (folder sibling scan deferred — was failing on many providers)
     val imgVM = ViewModelProvider(this)[ImgVM::class.java]
     lifecycleScope.launch {
@@ -109,7 +102,6 @@ class ImageViewerActivity : BaseViewerActivity() {
       hostFragment(0)
     }
   }
-
   private fun hostFragment(startIndex: Int) {
     val existing = supportFragmentManager.findFragmentByTag(TAG_IMG)
     if (existing != null) return
@@ -119,16 +111,15 @@ class ImageViewerActivity : BaseViewerActivity() {
       }
     }
     supportFragmentManager.beginTransaction()
-      .replace(R.id.viewer_host, frg, TAG_IMG)
-      .commit()
+    .replace(R.id.viewer_host, frg, TAG_IMG)
+    .commit()
   }
-
   private fun applyImmersive() {
     WindowCompat.setDecorFitsSystemWindows(window, false)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       window.attributes = window.attributes.apply {
         layoutInDisplayCutoutMode =
-          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
       }
     }
     window.statusBarColor = Color.TRANSPARENT
@@ -136,9 +127,8 @@ class ImageViewerActivity : BaseViewerActivity() {
     val controller = WindowCompat.getInsetsController(window, window.decorView)
     controller.hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
     controller.systemBarsBehavior =
-      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
   }
-
   companion object {
     private const val TAG_IMG = "image_viewer_frg"
   }

@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers.vid
-
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -7,26 +6,20 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-
 class VidGstHandler(context: Context, private val host: HostCallback) : View.OnTouchListener {
-
   private val gestureDetector: GestureDetector
   private val scaleGestureDetector: ScaleGestureDetector
   private val uiHandler: Handler
   private val ctx: Context
-
   @Volatile var isSeeking = false
   @Volatile var isAdjustingVolume = false
   @Volatile var isAdjustingBrightness = false
   @Volatile var isScaling = false
-
   private var gestureStartPos = 0L
   private var seekDeltaMs = 0L
-
   private val topDeadzonePercent = 0.1f
   private val bottomDeadzonePercent = 0.1f
   private var targetView: View? = null
-
   interface HostCallback {
     fun onSingleTap()
     fun onDoubleTap()
@@ -62,13 +55,10 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
   private fun clearActive() {
     active = ActiveGesture.NONE
   }
-
   override fun onTouch(v: View, event: MotionEvent): Boolean {
     targetView = v // Capture view for accurate dimensions
-
     val scaleHandled = scaleGestureDetector.onTouchEvent(event)
     var gestureHandled = false
-
     if (event.pointerCount < 2 && !scaleGestureDetector.isInProgress) {
       gestureHandled = gestureDetector.onTouchEvent(event)
     }
@@ -101,7 +91,6 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
   }
   private inner class VideoGestureListener : GestureDetector.SimpleOnGestureListener() {
     //  private val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop
-
     override fun onDown(e: MotionEvent): Boolean {
       gestureStartPos = host.getPlayerPosition()
       seekDeltaMs = 0
@@ -118,10 +107,10 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
       return true
     }
     override fun onScroll(
-            e1: MotionEvent?,
-            e2: MotionEvent,
-            distanceX: Float,
-            distanceY: Float
+      e1: MotionEvent?,
+      e2: MotionEvent,
+      distanceX: Float,
+      distanceY: Float
     ): Boolean {
       if (e2.pointerCount > 1) return false
       if (e1 == null) return false
@@ -129,9 +118,7 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
       val viewHeight = targetView?.height?.toFloat() ?: return false
       val topIgnoreLimit = viewHeight * topDeadzonePercent
       val bottomIgnoreLimit = viewHeight * (1f - bottomDeadzonePercent)
-
       if (e1.y <= topIgnoreLimit || e1.y > bottomIgnoreLimit) return false
-
       if (active == ActiveGesture.NONE) {
         val totalDeltaX = e2.x - e1.x
         val totalDeltaY = e2.y - e1.y
@@ -149,7 +136,6 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
       if (isActive(ActiveGesture.SEEK)) handleSeekGesture(-distanceX)
       else if (isActive(ActiveGesture.VOLUME)) handleVolumeGesture(-distanceY)
       else if (isActive(ActiveGesture.BRIGHTNESS)) handleBrightnessGesture(-distanceY)
-
       return true
     }
     private fun handleSeekGesture(deltaX: Float) {
@@ -157,11 +143,9 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
       val screenWidth = ctx.resources.displayMetrics.widthPixels
       var duration = host.getPlayerDuration()
       if (duration <= 0) duration = 300000L
-
       val seekRatio = deltaX / screenWidth
       val deltaMs = (seekRatio * duration * 0.5f).toLong()
       seekDeltaMs += deltaMs
-
       var previewPos = gestureStartPos + seekDeltaMs
       if (previewPos < 0) previewPos = 0
       if (duration > 0 && previewPos > duration) previewPos = duration
@@ -182,7 +166,6 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
     // TWEAK THESE FOR VELOCITY / RESPONSIVENESS
     private val ZOOM_SPEED_MULTIPLIER = 1f // >1.0f = faster zoom, <1.0f = slower zoom
     private val PAN_SPEED_MULTIPLIER = 1f // >1.0f = faster pan, <1.0f = slower pan
-
     override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
       isScaling = true
       setActive(ActiveGesture.SCALE)
@@ -194,7 +177,6 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
     override fun onScale(detector: ScaleGestureDetector): Boolean {
       val focusX = detector.focusX
       val focusY = detector.focusY
-
       if (!prevFocusX.isNaN() && !prevFocusY.isNaN()) {
         val dx = (focusX - prevFocusX) * PAN_SPEED_MULTIPLIER
         val dy = (focusY - prevFocusY) * PAN_SPEED_MULTIPLIER
@@ -202,7 +184,6 @@ class VidGstHandler(context: Context, private val host: HostCallback) : View.OnT
       }
       prevFocusX = focusX
       prevFocusY = focusY
-
       if (detector.scaleFactor != 1.0f) {
         val adjustedScaleFactor = detector.scaleFactor * ZOOM_SPEED_MULTIPLIER
         host.onPinchZoom(adjustedScaleFactor, focusX, focusY)

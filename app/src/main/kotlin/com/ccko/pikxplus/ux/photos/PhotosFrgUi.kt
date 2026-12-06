@@ -49,13 +49,13 @@ fun PhotosFrg.setupFastScrollerUi(recyclerView: RecyclerView) {
     setSize((20 * density).toInt(), (44 * density).toInt()) // 20dp wide, 44dp tall
   }
   FastScrollerBuilder(recyclerView)
-  .apply{animHelper}
   .useDefaultStyle()
   .setPadding(0, 8, 12, 8)
   .setTrackDrawable(trackDrawable)
   .setThumbDrawable(thumbDrawable)
-  // .setAnimationHelper(animHelper) // Uncomment if custom animation helper is desired
-  .build()
+  // .apply{animHelper}
+  // .build()
+  .setAnimationHelper(animHelper) // Uncomment if custom animation helper is desired
 }
 /** Shows/hides the scroll-to-top button with a smooth fade animation. */
 fun PhotosFrg.updateScrollTopVisibilityUi(rv: RecyclerView, btnScrollTop: View) {

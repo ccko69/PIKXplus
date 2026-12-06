@@ -1,19 +1,13 @@
 package com.ccko.pikxplus.shared.utils
+import android.animation.TimeInterpolator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
-import android.view.LayoutInflater
-import android.view.View
-import android.view.WindowManager
-import android.widget.PopupWindow
-import android.view.ViewPropertyAnimator
-import android.animation.TimeInterpolator
-import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
+import android.view.*
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.PopupWindow
 /** Lambda for setting up popup content */
 typealias SetupCallback = (View) -> Unit
 /**
@@ -29,7 +23,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
   // ---------- animation configuration ----------
   data class AnimationConfig(
     val duration: Long = 300L,
-    val interpolator: TimeInterpolator = AccelerateInterpolator(),
+    val interpolator: TimeInterpolator = AccelerateDecelerateInterpolator(),
     val type: AnimationType = AnimationType.FADE
   )
   enum class AnimationType {
@@ -81,7 +75,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
           playlistWidth,
           playlistHeight,
           dpToPx(80),
-          margin16, // dpToPx(16),
+          margin16,
           Gravity.TOP or Gravity.END,
           setupCallback,
           false,
@@ -94,7 +88,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
           layoutResId,
           seekHorizV,
           seekHorizH,
-          margin0, // dpToPx(0),
+          margin0,
           dpToPx(28),
           Gravity.START or Gravity.CENTER_VERTICAL,
           setupCallback,
@@ -109,7 +103,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
           layoutResId,
           seekHorizV,
           seekHorizH,
-          margin0, //dpToPx(0),
+          margin0,
           dpToPx(28),
           Gravity.END or Gravity.CENTER_VERTICAL,
           setupCallback,
@@ -307,7 +301,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
     autoHideRunnable?.let { autoHideHandler.removeCallbacks(it) }
     autoHideRunnable = null
   }
-  // @Suppress("DEPRECATION")
+  @Suppress("DEPRECATION")
   private fun getDisplayMetrics(): android.util.DisplayMetrics {
     val metrics = android.util.DisplayMetrics()
     val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager

@@ -20,7 +20,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.ccko.pikxplus.MainActivity
 import com.ccko.pikxplus.R
-import com.ccko.pikxplus.ux.photos.PhotosFrg
 import kotlinx.coroutines.launch
 class AlbumsFrg : Fragment() {
   companion object {
@@ -63,6 +62,7 @@ class AlbumsFrg : Fragment() {
   ): View {
     // _binding = FrgAlbumsBinding.inflate(inflater, container, false)
     val a = inflater.inflate(R.layout.frg_albums, container, false)
+    @Suppress("DEPRECATION")
     setHasOptionsMenu(true)
     hasOptionsMenu()
     return a
@@ -179,11 +179,11 @@ class AlbumsFrg : Fragment() {
     applyAlbumViewMode()
   }
   private fun restoreAlbumViewMode() {
-    val raw = MainActivity.prefs?.getString(AlbumViewMode.PREF_KEY, null)
+    val raw = MainActivity.prefs.getString(AlbumViewMode.PREF_KEY, null)
     albumViewMode = AlbumViewMode.fromPrefs(raw)
   }
   private fun persistAlbumViewMode() {
-    MainActivity.prefs?.edit()?.putString(AlbumViewMode.PREF_KEY, albumViewMode.name)?.apply()
+    MainActivity.prefs.edit()?.putString(AlbumViewMode.PREF_KEY, albumViewMode.name)?.apply()
   }
   private fun applyAlbumViewMode() {
     val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums) ?: return
@@ -210,6 +210,7 @@ class AlbumsFrg : Fragment() {
     return widthDp >= 600f ||
     resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   }
+  @Suppress("DEPRECATION")
   override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
     inflater.inflate(R.menu.menu_albums, menu)
     super.onCreateOptionsMenu(menu, inflater)

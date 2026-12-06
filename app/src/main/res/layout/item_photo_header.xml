@@ -14,7 +14,8 @@
     android:layout_width="match_parent"
     android:layout_height="350dp"
     android:adjustViewBounds="false"
-    android:scaleType="matrix"/>
+    android:padding="4dp"
+    android:scaleType="centerCrop"/>
   <TextView
     android:id="@+id/albumTitle"
     android:layout_width="match_parent"

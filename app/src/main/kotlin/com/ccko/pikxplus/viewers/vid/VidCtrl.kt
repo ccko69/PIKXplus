@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers.vid
-
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -11,11 +10,10 @@ import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
 import com.ccko.pikxplus.R
-
 class VidCtrl
 @JvmOverloads
 constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0) :
-        FrameLayout(context, attrs, defStyleAttr) {
+FrameLayout(context, attrs, defStyleAttr) {
   // ===== VIEWS =====
   private val topBar: View
   private val bottomBar: View
@@ -39,7 +37,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
   private val seekBar: SeekBar
   private val currentTime: TextView
   private val totalTime: TextView
-
   private val floatUnlockButton: ImageButton
   private val floatBar: View
   private val FcurrentTime: TextView
@@ -50,18 +47,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
   private var isLooping = false
   // ===== CALLBACKS =====
   private var listener: ControlListener? = null
-
   private val autoHideHandler = Handler(Looper.getMainLooper())
   private var autoHideRunnable: Runnable? = null
   private var autoHideDelaySeconds = 5 // Exposed for settings wiring
-
   public enum class RatioMode {
     FIT,
     FILL,
     CROP
   }
   private var currentRatioMode = RatioMode.FIT
-
   interface ControlListener {
     fun onBackPressed()
     fun onPlayPauseToggle()
@@ -81,10 +75,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
   // ===== INIT =====
   init {
     LayoutInflater.from(context).inflate(R.layout.video_player_overlay, this, true)
-
     topBar = findViewById(R.id.videoTopBar)
     bottomBar = findViewById(R.id.videoBottomBar)
-
     backButton = findViewById(R.id.videoBackButton)
     videoTitle = findViewById(R.id.videoTitle)
     orientationButton = findViewById(R.id.orientationButton)
@@ -94,23 +86,18 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     speedButton = findViewById(R.id.speedButton)
     lockButton = findViewById(R.id.lockButton)
     moreButton = findViewById(R.id.moreButton)
-
     muteButton = findViewById(R.id.muteButton)
     previousButton = findViewById(R.id.previousButton)
     playPauseButton = findViewById(R.id.playPauseButton)
     nextButton = findViewById(R.id.nextButton)
     ratioButton = findViewById(R.id.ratioButton)
-
     seekBar = findViewById(R.id.videoSeekBar)
     currentTime = findViewById(R.id.currentTime)
     totalTime = findViewById(R.id.totalTime)
-
     floatUnlockButton = findViewById(R.id.floatUnlockButton)
-
     floatBar = findViewById(R.id.FloatBar)
     FcurrentTime = findViewById(R.id.FloatCurrentTime)
     FtotalTime = findViewById(R.id.FloatTotalTime)
-
     setupListeners()
     updateButtonStates()
   }
@@ -153,23 +140,22 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     speedButton.setOnClickListener { if (!isUiLocked) listener?.onSpeedChange() }
     ratioButton.setOnClickListener { if (!isUiLocked) listener?.onRatioChange() }
     moreButton.setOnClickListener { if (!isUiLocked) listener?.onMoreOptions() }
-
     seekBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-              override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && !isUiLocked) {
-                  currentTime.text = formatTime(progress.toLong())
-                  FcurrentTime.text = formatTime(progress.toLong())
-                }
-              }
-              override fun onStartTrackingTouch(seekBar: SeekBar?) {
-                cancelAutoHide()
-              }
-              override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                if (!isUiLocked) listener?.onSeekTo(seekBar!!.progress.toLong())
-                show() // Will restart autohide timer
-              }
-            }
+      object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+          if (fromUser && !isUiLocked) {
+            currentTime.text = formatTime(progress.toLong())
+            FcurrentTime.text = formatTime(progress.toLong())
+          }
+        }
+        override fun onStartTrackingTouch(seekBar: SeekBar?) {
+          cancelAutoHide()
+        }
+        override fun onStopTrackingTouch(seekBar: SeekBar?) {
+          if (!isUiLocked) listener?.onSeekTo(seekBar!!.progress.toLong())
+          show() // Will restart autohide timer
+        }
+      }
     )
   }
   private fun updateButtonStates() {
@@ -179,18 +165,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     loopButton.isSelected = isLooping
     lockButton.setImageResource(if (isUiLocked) R.drawable.ic_lock else R.drawable.ic_unlock)
     lockButton.isSelected = isUiLocked
-
     ratioButton.setImageResource(
-            when (currentRatioMode) {
-              RatioMode.FILL -> R.drawable.ic_ratio_fill
-              RatioMode.CROP -> R.drawable.ic_ratio_crop
-              else -> R.drawable.ic_ratio_fit
-            }
+      when (currentRatioMode) {
+        RatioMode.FILL -> R.drawable.ic_ratio_fill
+        RatioMode.CROP -> R.drawable.ic_ratio_crop
+        else -> R.drawable.ic_ratio_fit
+      }
     )
   }
   // ===== VISIBILITY & AUTO-HIDE =====
   fun isShowing(): Boolean = topBar.visibility == VISIBLE
-
   fun show() {
     cancelAutoHide()
     if (isUiLocked) {
@@ -211,7 +195,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     cancelAutoHide()
     topBar.visibility = GONE
     bottomBar.visibility = GONE
-
     if (isUiLocked) {
       floatUnlockButton.visibility = VISIBLE
       floatBar.visibility = VISIBLE
@@ -240,7 +223,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     currentTime.text = formatTime(previewMs)
     FcurrentTime.text = formatTime(previewMs)
     FtotalTime.text = formatTime(durationMs)
-
     // Ensure the floating preview bar is visible during scrubbing
     floatBar.visibility = VISIBLE
     cancelAutoHide()
@@ -281,7 +263,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     currentRatioMode = mode
     updateButtonStates()
   }
-
   fun updatePlayPauseButton(isPlaying: Boolean) {
     playPauseButton.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
   }

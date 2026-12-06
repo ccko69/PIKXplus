@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout
-  xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   android:id="@+id/imgVRoot"
   android:layout_width="match_parent"
@@ -9,36 +8,32 @@
   android:clipChildren="false"
   android:clipToPadding="false"
   android:fitsSystemWindows="false">
-  <androidx.viewpager2.widget.ViewPager2
-    android:id="@+id/vP2"
+  <androidx.viewpager2.widget.ViewPager2 android:id="@+id/vP2"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/black"
     android:clickable="false"
     android:fitsSystemWindows="false"
     android:longClickable="true"/>
-  <View
-    android:id="@+id/hotspotR"
+  <View android:id="@+id/hotspotR"
     android:layout_width="30dp"
     android:layout_height="match_parent"
     android:layout_gravity="end"
     android:layout_marginEnd="2dp"
-    android:background="?attr/selectableItemBackground"
     android:backgroundTint="#00000000"
-    android:clickable="true"/>
-  <View
-    android:id="@+id/hotspotL"
+    android:clickable="true"
+    android:foreground="?attr/selectableItemBackground"/>
+  <View android:id="@+id/hotspotL"
     android:layout_width="30dp"
     android:layout_height="match_parent"
     android:layout_gravity="start"
     android:layout_marginBottom="100dp"
     android:layout_marginStart="2dp"
     android:layout_marginTop="80dp"
-    android:background="?attr/selectableItemBackground"
     android:backgroundTint="#00000000"
-    android:clickable="true"/>
-  <include
-    android:id="@+id/fabContainer"
+    android:clickable="true"
+    android:foreground="?attr/selectableItemBackground"/>
+  <include android:id="@+id/fabContainer"
     layout="@layout/float_img_fab"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -47,16 +42,14 @@
     android:clipToOutline="false"
     android:clipToPadding="false"
     android:fitsSystemWindows="false"/>
-  <LinearLayout
-    android:id="@+id/topBar"
+  <LinearLayout android:id="@+id/topBar"
     android:layout_width="match_parent"
-    android:layout_height="116dp"
+    android:layout_height="120dp"
     android:layout_gravity="top"
     android:background="@drawable/gradient_top2bottom_fade"
-    android:orientation="horizontal"
-    android:paddingTop="46dp">
-    <ImageButton
-      android:id="@+id/backBtn"
+    android:fitsSystemWindows="true"
+    android:orientation="horizontal">
+    <ImageButton android:id="@+id/backBtn"
       android:layout_width="48dp"
       android:layout_height="48dp"
       android:layout_marginStart="8dp"
@@ -68,16 +61,14 @@
       android:padding="4dp"
       android:src="@drawable/ic_arrow_back"
       android:tint="#FFFFFF"/>
-    <LinearLayout
-      android:layout_width="wrap_content"
+    <LinearLayout android:layout_width="wrap_content"
       android:layout_height="match_parent"
       android:layout_gravity="center_vertical"
       android:layout_weight="1"
       android:gravity="left"
       android:orientation="vertical"
       android:padding="2dp">
-      <TextView
-        android:id="@+id/imgIndex"
+      <TextView android:id="@+id/imgIndex"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
@@ -87,8 +78,7 @@
         android:textColor="@color/white"
         android:textSize="18sp"
         android:textStyle="bold"/>
-      <TextView
-        android:id="@+id/imgName"
+      <TextView android:id="@+id/imgName"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="middle"
@@ -100,12 +90,10 @@
         android:textSize="14sp"
         android:textStyle="bold"/>
     </LinearLayout>
-    <View
-      android:layout_width="4dp"
+    <View android:layout_width="4dp"
       android:layout_height="match_parent"
       android:layout_weight="0"/>
-    <ImageButton
-      android:id="@+id/vidPlayBtn"
+    <ImageButton android:id="@+id/vidPlayBtn"
       android:layout_width="48dp"
       android:layout_height="48dp"
       android:layout_marginTop="10dp"
@@ -117,8 +105,7 @@
       android:src="@drawable/ic_play_circle"
       android:tint="#FFFFFF"
       android:visibility="gone"/>
-    <ImageButton
-      android:id="@+id/moreBtn"
+    <ImageButton android:id="@+id/moreBtn"
       android:layout_width="48dp"
       android:layout_height="48dp"
       android:layout_marginEnd="8dp"
@@ -131,22 +118,22 @@
       android:src="@drawable/ic_more_vert"
       android:tint="#FFFFFF"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/botBar"
+  <LinearLayout android:id="@+id/botBar"
     android:layout_width="match_parent"
     android:layout_height="120dp"
     android:layout_gravity="bottom"
     android:background="@drawable/gradient_bottom2top_fade"
-    android:gravity="center"
+    android:fitsSystemWindows="true"
+    
     android:orientation="horizontal"
-    android:paddingBottom="40dp"
     android:paddingHorizontal="8dp"
     android:paddingVertical="8dp">
-    <androidx.recyclerview.widget.RecyclerView
-      android:id="@+id/stripRecycler"
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/stripRecycler"
       android:layout_width="match_parent"
       android:layout_height="60dp"
       android:clipToPadding="false"
+      android:gravity="top"
+      android:layout_gravity="top"
       android:orientation="horizontal"
       android:overScrollMode="never"
       android:paddingHorizontal="8dp"/>

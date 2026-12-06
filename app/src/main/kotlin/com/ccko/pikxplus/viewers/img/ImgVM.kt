@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers.img
-
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,7 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
 /**
  * ViewModel for ImgFrg.
  *
@@ -28,46 +26,35 @@ import kotlinx.coroutines.sync.withLock
  * the viewer is open; [ensurePagesAround] also loads eagerly near the end.
  */
 class ImgVM(application: Application) : AndroidViewModel(application) {
-
   private val repository = MSRepo(application)
-
   private val _mediaList = MutableStateFlow<List<MediaItems>>(emptyList())
   val mediaList: StateFlow<List<MediaItems>> = _mediaList.asStateFlow()
-
   private val _currentIndex = MutableStateFlow(0)
   val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
-
   private val _isVideoMode = MutableStateFlow(false)
   val isVideoMode: StateFlow<Boolean> = _isVideoMode.asStateFlow()
-
   private val _isLoading = MutableStateFlow(false)
   val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
   /** Album size from MediaStore (not limited to currently loaded pages). */
   private val _totalCount = MutableStateFlow(0)
   val totalCount: StateFlow<Int> = _totalCount.asStateFlow()
-
   private val _hasMore = MutableStateFlow(false)
   val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
-
   private var albumId: String? = null
   private var albumName: String? = null
   private var folderName: String? = null
   private var browseFilter: MediaBrowseFilter? = null
   private var pageCursor: MediaCursor? = null
   private var pageSort: PagedSort = PagedSort.DEFAULT
-
   private val pageMutex = Mutex()
   private var prefetchJob: Job? = null
   private val batchSize = Constants.BATCH_SIZE.coerceAtLeast(50)
-
   companion object {
     private const val PREF_KEY_LAST_URI = "viewer_last_image"
     private const val PREF_KEY_LAST_INDEX = "viewer_last_index"
     /** Start loading the next page when within this many items of the end. */
     private const val PREFETCH_THRESHOLD = 12
   }
-
   /**
    * Full session used when opening the viewer from Photos.
    * Prefer this over [setMediaList] so paging can continue.
@@ -97,7 +84,6 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
     _currentIndex.value = initialIndex.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     startBackgroundPrefetch()
   }
-
   /** Backward-compatible entry: list only, no further paging. */
   fun setMediaList(media: List<MediaItems>, initialIndex: Int = 0) {
     setMediaSession(
@@ -107,7 +93,6 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
       hasMore = false
     )
   }
-
   fun navigateToIndex(index: Int) {
     if (index in _mediaList.value.indices) {
       _currentIndex.value = index
@@ -115,7 +100,6 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
       ensurePagesAround(index)
     }
   }
-
   fun navigateNext() {
     if (_currentIndex.value < _mediaList.value.size - 1) {
       _currentIndex.value++
@@ -132,22 +116,18 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
       }
     }
   }
-
   fun navigatePrevious() {
     if (_currentIndex.value > 0) {
       _currentIndex.value--
       saveState()
     }
   }
-
   fun setVideoMode(isVideo: Boolean) {
     _isVideoMode.value = isVideo
   }
-
   fun getCurrentMedia(): MediaItems? {
     return _mediaList.value.getOrNull(_currentIndex.value)
   }
-
   fun deleteCurrentItem(): Boolean {
     val index = _currentIndex.value
     if (index !in _mediaList.value.indices) return false
@@ -167,7 +147,6 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
     _currentIndex.value = newIndex
     return true
   }
-
   /**
    * Update the current item's display name (and optional URI after SAF rename)
    * in the in-memory session so the viewer chrome updates without a full rescan.
@@ -184,12 +163,9 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
     _mediaList.value = list
     return true
   }
-
   fun hasNext(): Boolean =
-    _currentIndex.value < _mediaList.value.size - 1 || _hasMore.value
-
+  _currentIndex.value < _mediaList.value.size - 1 || _hasMore.value
   fun hasPrevious(): Boolean = _currentIndex.value > 0
-
   /** Call from ImgFrg on every page selection. */
   fun ensurePagesAround(index: Int) {
     val size = _mediaList.value.size
@@ -198,7 +174,6 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
       viewModelScope.launch { loadNextPage() }
     }
   }
-
   private fun startBackgroundPrefetch() {
     prefetchJob?.cancel()
     if (!_hasMore.value) return
@@ -251,10 +226,10 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
     val currentMedia = getCurrentMedia() ?: return
     try {
       MainActivity.prefsOr(getApplication())
-        .edit()
-        .putString(PREF_KEY_LAST_URI, currentMedia.uri.toString())
-        .putInt(PREF_KEY_LAST_INDEX, _currentIndex.value)
-        .apply()
+      .edit()
+      .putString(PREF_KEY_LAST_URI, currentMedia.uri.toString())
+      .putInt(PREF_KEY_LAST_INDEX, _currentIndex.value)
+      .apply()
     } catch (_: Exception) { /* ignore */ }
   }
   fun restoreState(): Pair<String?, Int> {
@@ -266,10 +241,10 @@ class ImgVM(application: Application) : AndroidViewModel(application) {
   fun clearState() {
     try {
       MainActivity.prefsOr(getApplication())
-        .edit()
-        .remove(PREF_KEY_LAST_URI)
-        .remove(PREF_KEY_LAST_INDEX)
-        .apply()
+      .edit()
+      .remove(PREF_KEY_LAST_URI)
+      .remove(PREF_KEY_LAST_INDEX)
+      .apply()
     } catch (_: Exception) { /* ignore */ }
   }
   /** Stop background fill when the viewer closes. */

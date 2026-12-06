@@ -1,31 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-  xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
   android:background="@color/black"
   android:orientation="vertical"
   android:padding="24dp">
-  <TextView
-    android:id="@+id/clr_dlg_title"
+  <TextView android:id="@+id/clr_dlg_title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginBottom="24dp"
     android:gravity="start"
-    android:textColor="@color/white"
     android:text="Adjust Color"
+    android:textColor="@color/white"
     android:textSize="16sp"
     android:textStyle="bold"/>
-  <TextView
-    android:layout_width="wrap_content"
+  <TextView android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:text="@string/brightness"
     android:textAppearance="?attr/textAppearanceLabelLarge"
     android:textColor="@color/colorPrimary"
     android:textSize="12sp"
     android:textStyle="bold"/>
-  <com.google.android.material.slider.Slider
-    android:id="@+id/slider_brightness"
+  <com.google.android.material.slider.Slider android:id="@+id/slider_brightness"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_weight="1"
@@ -34,10 +31,13 @@
     android:valueFrom="-0.50"
     android:valueTo="0.50"
     app:continuousModeTickCount="10"
-    app:labelBehavior="visible"
+    app:labelBehavior="floating"
     app:tickColor="@color/clr_Prim"/>
-  <TextView
-    android:layout_width="wrap_content"
+  <Space android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_marginEnd="16dp"
+    android:layout_marginStart="16dp"/>
+  <TextView android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_marginTop="16dp"
     android:text="@string/contrast"
@@ -45,8 +45,7 @@
     android:textColor="@color/colorPrimary"
     android:textSize="12sp"
     android:textStyle="bold"/>
-  <com.google.android.material.slider.Slider
-    android:id="@+id/slider_contrast"
+  <com.google.android.material.slider.Slider android:id="@+id/slider_contrast"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_weight="1"
@@ -54,10 +53,13 @@
     android:stepSize="0.05"
     android:valueFrom="0.50"
     android:valueTo="1.50"
-    app:tickColor="@color/clr_Prim"
-    app:labelBehavior="withinBounds"/>
-  <TextView
-    android:layout_width="wrap_content"
+    app:labelBehavior="floating"
+    app:tickColor="@color/clr_Prim"/>
+  <Space android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_marginEnd="16dp"
+    android:layout_marginStart="16dp"/>
+  <TextView android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_marginTop="16dp"
     android:text="@string/saturation"
@@ -65,8 +67,7 @@
     android:textColor="@color/colorPrimary"
     android:textSize="13sp"
     android:textStyle="bold"/>
-  <com.google.android.material.slider.Slider
-    android:id="@+id/slider_saturation"
+  <com.google.android.material.slider.Slider android:id="@+id/slider_saturation"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_weight="1"
@@ -74,6 +75,10 @@
     android:stepSize="0.05"
     android:valueFrom="0.50"
     android:valueTo="1.50"
-    app:tickColor="@color/clr_Prim"
-    app:labelBehavior="floating"/>
+    app:labelBehavior="floating"
+    app:tickColor="@color/clr_Prim"/>
+  <Space android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_marginEnd="16dp"
+    android:layout_marginStart="16dp"/>
 </LinearLayout>

@@ -1,5 +1,4 @@
 package com.ccko.pikxplus.viewers.vid
-
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
@@ -31,13 +30,11 @@ import com.ccko.pikxplus.viewers.ViewerHost
 import com.ccko.pikxplus.viewers.vid.VidGstHandler
 import java.util.Locale
 import kotlin.math.ln
-
 /**
  * Full-screen video player with Media3 ExoPlayer.
  * Opened when user taps play button on video thumbnail in ImgFrg.
  */
 class VidFrg : Fragment() {
-
   companion object {
     private const val TAG = "VidFrg"
     private const val ROTATION_DURATION = 500L
@@ -78,7 +75,6 @@ class VidFrg : Fragment() {
   private val MIN_SCALE_DEFAULT = 1.0f
   private val MIN_SCALE_FALLBACK = 0.5f
   private val PAN_LIMIT_RATIO = 0.5f
-
   // ===== LIFECYCLE =====
   override fun onCreateView(
     inflater: LayoutInflater,
@@ -90,29 +86,23 @@ class VidFrg : Fragment() {
   @Suppress("DEPRECATION")
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-
     closeRequested = false
     exoPlyView = view.findViewById(R.id.exoPly)
     vidController = view.findViewById(R.id.vidCtrlRoot)
     exoPlyView.pivotX = 0f
     exoPlyView.pivotY = 0f
     vidController.setRatioMode(VidCtrl.RatioMode.FIT)
-
     audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
     maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-
     floatWin = FloatWin(requireContext(), view)
     volumeOverlay = FloatWin(requireContext(), view)
     brightnessOverlay = FloatWin(requireContext(), view)
-
     gestureHandler = VidGstHandler(
       context = requireContext(),
       host = createGestureCallback()
     )
     vidController.setOnTouchListener(gestureHandler)
-
     setupVideoOverlayControls()
-
     MainActivity.initPrefs(requireContext())
     // Never depend on MainActivity instance — external VIEW only starts VideoViewerActivity
     val repo = com.ccko.pikxplus.ux.settings.SetRepo(requireContext().applicationContext)
@@ -120,14 +110,11 @@ class VidFrg : Fragment() {
     vidSetDlg.observe()
     vidSetDlg.restoreSavedSwipeBrightness()
     vidSetDlg.bindVidController(vidController)
-
     arguments?.let {
       mediaItems = it.getParcelableArrayList("media_items") ?: emptyList()
       currentIndex = it.getInt("current_index", 0)
-
       if (mediaItems.isNotEmpty() && currentIndex in mediaItems.indices) {
         val item = mediaItems[currentIndex]
-
         if (item.isVideo()) {
           playVideo(item)
         } else {
@@ -174,21 +161,15 @@ class VidFrg : Fragment() {
   }
   override fun onDestroyView() {
     super.onDestroyView()
-
     stopProgressUpdater()
-
     (activity as? ViewerHost)?.resetViewerOrientation()
-
     floatWin?.dismiss()
     volumeOverlay?.dismiss()
     brightnessOverlay?.dismiss()
-
     exoPlyView.clearAnimation()
     exoPlyView.animate().cancel()
-
     player?.release()
     player = null
-
     vidController.setOnTouchListener(null)
     gestureHandler?.cleanup()
     gestureHandler = null
@@ -203,12 +184,10 @@ class VidFrg : Fragment() {
   // ===== GESTURE CALLBACKS =====
   private fun createGestureCallback(): VidGstHandler.HostCallback {
     return object : VidGstHandler.HostCallback {
-
       override fun onSingleTap() {
         togglevidController()
       }
       override fun onDoubleTap() { /* Seek handled in handler */ }
-
       override fun onSeek(deltaMs: Long) {
         player?.let {
           val newPos = (it.currentPosition + deltaMs).coerceIn(0, it.duration)
@@ -234,12 +213,10 @@ class VidFrg : Fragment() {
           currentBrightness = lp.screenBrightness
           if (currentBrightness < 0) currentBrightness = 0.5f
         }
-
         val newBrightness = vidSetDlg.applySwipeBrightness(delta)
         if (newBrightness >= 0) {
           showBrightnessOverlay(newBrightness)
         }
-
         currentBrightness = (currentBrightness + delta).coerceIn(0.01f, 1.0f)
         lp.screenBrightness = currentBrightness
         requireActivity().window.attributes = lp
@@ -284,19 +261,15 @@ class VidFrg : Fragment() {
     val playerLoc = IntArray(2)
     vidController.getLocationOnScreen(vidLoc)
     exoPlyView.getLocationOnScreen(playerLoc)
-
     val offsetX = vidLoc[0] - playerLoc[0]
     val offsetY = vidLoc[1] - playerLoc[1]
-
     val adjustedX = focusX - offsetX
     val adjustedY = focusY - offsetY
     // Keep the focus point stationary relative to the screen
     val scaleRatio = newScale / currentScale
     translationX = adjustedX - (adjustedX - translationX) * scaleRatio
     translationY = adjustedY - (adjustedY - translationY) * scaleRatio
-
     currentScale = newScale
-
     exoPlyView.scaleX = currentScale
     exoPlyView.scaleY = currentScale
     exoPlyView.translationX = translationX
@@ -314,10 +287,8 @@ class VidFrg : Fragment() {
     val viewW = exoPlyView.width.toFloat()
     val viewH = exoPlyView.height.toFloat()
     if (viewW <= 0f || viewH <= 0f) return
-
     val parentW = (exoPlyView.parent as? View)?.width?.toFloat() ?: resources.displayMetrics.widthPixels.toFloat()
     val parentH = (exoPlyView.parent as? View)?.height?.toFloat() ?: resources.displayMetrics.heightPixels.toFloat()
-
     val scaledW = viewW * currentScale
     val scaledH = viewH * currentScale
     // Horizontal limits
@@ -344,7 +315,6 @@ class VidFrg : Fragment() {
   // ===== CONTROLS OVERLAY SETUP =====
   private fun setupVideoOverlayControls() {
     vidController.setControlListener(object : VidCtrl.ControlListener {
-
         override fun onBackPressed() {
           animateCloseViewer()
         }
@@ -382,7 +352,6 @@ class VidFrg : Fragment() {
           // Toast.makeText(context, "Shuffle: Coming soon", Toast.LENGTH_SHORT).show()
         }
         override fun onSpeedChange() { showSpeedWindow() }
-
         override fun onRatioChange() {
           val currentMode = exoPlyView.resizeMode
           val nextMode = when (currentMode) {
@@ -407,7 +376,6 @@ class VidFrg : Fragment() {
           exoPlyView.translationX = 0f
           exoPlyView.translationY = 0f
           exoPlyView.resizeMode = nextMode
-
           val ratioMode = when (nextMode) {
             androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> VidCtrl.RatioMode.FILL
             androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> VidCtrl.RatioMode.CROP
@@ -426,14 +394,12 @@ class VidFrg : Fragment() {
       player = ExoPlayer.Builder(requireContext()).build()
       exoPlyView.player = player
       player?.addListener(createPlayerListener())
-
       vidSetDlg.bindPlayer(player!!)
     }
     val mediaItem = MediaItem.fromUri(item.uri)
     player?.setMediaItem(mediaItem)
     player?.prepare()
     player?.play()
-
     vidController.setVideoTitle(item.name)
     vidController.setRatioMode(
       when (exoPlyView.resizeMode) {
@@ -477,7 +443,6 @@ class VidFrg : Fragment() {
     Toast.makeText(context, "No more videos", Toast.LENGTH_SHORT).show()
   }
   private fun loadPreviousVideo() {
-
     if (mediaItems.isEmpty() || currentIndex <= 0) {
       Toast.makeText(context, "No previous videos", Toast.LENGTH_SHORT).show()
       return
@@ -548,7 +513,6 @@ class VidFrg : Fragment() {
     brightnessOverlay?.showOrUpdate(FloatWin.TYPE_BRIGHTNESS, R.layout.floating_brightness) { content ->
       val seekBar: SeekBar = content.findViewById(R.id.brightnessSeekBar)
       val text:    TextView = content.findViewById(R.id.brightnessText)
-
       seekBar.max = 100
       seekBar.progress = percentage
       seekBar.isEnabled = true
@@ -570,24 +534,18 @@ class VidFrg : Fragment() {
     val speedValueText: TextView = container.findViewById(R.id.speedValueText)
     val minusBtn:       ImageButton = container.findViewById(R.id.speedMinusBtn)
     val plusBtn:        ImageButton = container.findViewById(R.id.speedPlusBtn)
-
     val MIN_PROGRESS = 0
     val MAX_PROGRESS = 150
     val STEP = 5
-
     speedSeekBar.max = MAX_PROGRESS
-
     val progressToSpeed: (Int) -> Float = { 0.5f + (it / 100f) }
     val speedToProgress: (Float) -> Int = { kotlin.math.round((it - 0.5f) * 100f).toInt() }
-
     val applySpeedFromProgress = Runnable {
       val progress = speedSeekBar.progress
       val snapped = (progress / STEP) * STEP
       if (snapped != progress) speedSeekBar.progress = snapped
-
       val newSpeed = progressToSpeed(speedSeekBar.progress)
       speedValueText.text = String.format(Locale.getDefault(), "%.2fx", newSpeed)
-
       player?.setPlaybackParameters(
         androidx.media3.common.PlaybackParameters(newSpeed)
       )
@@ -597,12 +555,10 @@ class VidFrg : Fragment() {
     try {
       currentSpeed = player?.playbackParameters?.speed ?: 1.0f
     } catch (e: Exception) { /* ignore */ }
-
     var initialProgress = speedToProgress(currentSpeed).coerceIn(MIN_PROGRESS, MAX_PROGRESS)
     initialProgress = (initialProgress / STEP) * STEP
     speedSeekBar.progress = initialProgress
     applySpeedFromProgress.run()
-
     speedSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
           applySpeedFromProgress.run()
@@ -623,7 +579,6 @@ class VidFrg : Fragment() {
   private fun applyRotationAnimated() {
     val targetAngle = rotationSteps * 90f
     val currentAngle = exoPlyView.rotation
-
     ObjectAnimator.ofFloat(exoPlyView, "rotation", currentAngle, targetAngle).apply {
       duration = ROTATION_DURATION
       interpolator = DecelerateInterpolator()
@@ -645,9 +600,7 @@ class VidFrg : Fragment() {
     val swap = (rotationSteps % 2) != 0
     val targetWidth = if (swap) ph else pw
     val targetHeight = if (swap) pw else ph
-
     if (startWidth == targetWidth && startHeight == targetHeight) return
-
     ValueAnimator.ofFloat(0f, 1f).apply {
       duration = ROTATION_DURATION
       interpolator = DecelerateInterpolator()
@@ -664,7 +617,6 @@ class VidFrg : Fragment() {
   private fun finishViewerHost() {
     (activity as? ViewerHost)?.finishViewer() ?: activity?.finish()
   }
-
   private fun animateCloseViewer() {
     if (closeRequested) return
     closeRequested = true
@@ -675,10 +627,10 @@ class VidFrg : Fragment() {
     }
     exoPlyView.animate().cancel()
     exoPlyView.animate()
-      .translationY(exoPlyView.height.toFloat())
-      .setDuration(150)
-      .withEndAction { finishViewerHost() }
-      .start()
+    .translationY(exoPlyView.height.toFloat())
+    .setDuration(150)
+    .withEndAction { finishViewerHost() }
+    .start()
   }
   // ===== SHUFFLE - PLAYLIST =====
   private fun toggleShuffle() {
@@ -708,14 +660,12 @@ class VidFrg : Fragment() {
   private fun setupPlaylistLogic(container: View) {
     val recyclerView: RecyclerView = container.findViewById(R.id.playlistRecyclerView)
     val countText:    TextView = container.findViewById(R.id.playlistCount)
-
     if (mediaItems.isEmpty()) {
       countText.text = "0 videos"
       return
     }
     val videos = mediaItems.filter { it.isVideo() }
     countText.text = "${videos.size} video${if (videos.size != 1) "s" else ""}"
-
     recyclerView.layoutManager = LinearLayoutManager(requireContext())
     recyclerView.adapter = PlaylistAdapter(videos, currentIndex)
     recyclerView.scrollToPosition(currentIndex.coerceAtLeast(0))
@@ -724,7 +674,6 @@ class VidFrg : Fragment() {
     private val videos:              List<MediaItems>,
     private val currentPlayingIndex: Int
   ) : RecyclerView.Adapter<PlaylistAdapter.VideoViewHolder>() {
-
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VideoViewHolder {
       val view = LayoutInflater.from(parent.context)
       .inflate(R.layout.item_playlist_video, parent, false)
@@ -734,7 +683,6 @@ class VidFrg : Fragment() {
       holder.bind(videos[position], position == currentPlayingIndex)
     }
     override fun getItemCount(): Int = videos.size
-
     inner class VideoViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
       private val thumbnail:        ImageView = itemView.findViewById(R.id.videoThumbnail)
       private val name:             TextView = itemView.findViewById(R.id.videoName)
@@ -757,7 +705,6 @@ class VidFrg : Fragment() {
         name.text = video.name
         size.text = formatSize(video.size)
         playingIndicator.visibility = if (isPlaying) View.VISIBLE else View.GONE
-
         thumbnail.load(video.uri) {
           crossfade(true)
           size(160, 90)
@@ -776,7 +723,6 @@ class VidFrg : Fragment() {
     val pre = "KMGTPE"[exp - 1]
     return String.format("%.1f %sB", bytes / Math.pow(1024.0, exp.toDouble()), pre)
   }
-
   private fun getPlayerDuration(): Long {
     val duration = player?.duration ?: -1L
     return if (duration <= 0) -1L else duration

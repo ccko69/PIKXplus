@@ -3,9 +3,11 @@
 build/
 .acside/
 doc/
+.platform/
 
 # Local configuration file (sdk path, etc)
 local.properties
+module.toml
 
 # Log/OS Files
 *.log

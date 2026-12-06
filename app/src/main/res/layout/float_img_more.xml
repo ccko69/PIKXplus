@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-  xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
@@ -8,162 +7,145 @@
   android:background="@drawable/round_bg_red_stroke"
   android:orientation="vertical"
   android:padding="12dp">
-  <LinearLayout
-    android:id="@+id/btn_more_orientation"
+  <LinearLayout android:id="@+id/btn_more_orientation"
     android:layout_width="match_parent"
     android:layout_height="48dp"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|left"
       android:text="Orientation"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|end"
       android:src="@drawable/ic_orientation"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_delete"
+  <LinearLayout android:id="@+id/btn_more_delete"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="Delete"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"
       android:src="@drawable/ic_delete"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_rename"
+  <LinearLayout android:id="@+id/btn_more_rename"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="Rename"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"
       android:src="@drawable/ic_edit"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_copy"
+  <LinearLayout android:id="@+id/btn_more_copy"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="Copy to PIKX"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"
       android:src="@drawable/ic_copy"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_move"
+  <LinearLayout android:id="@+id/btn_more_move"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="Move to PIKX"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"
       android:src="@drawable/ic_move"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_slideshow"
+  <LinearLayout android:id="@+id/btn_more_slideshow"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="SlideShow"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"
       android:src="@drawable/ic_play_circle"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_enhance"
+  <LinearLayout android:id="@+id/btn_more_enhance"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="Auto Enhance"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"
       android:src="@drawable/ic_auto_enhance"/>
   </LinearLayout>
-  <LinearLayout
-    android:id="@+id/btn_more_info"
+  <LinearLayout android:id="@+id/btn_more_info"
     android:layout_width="match_parent"
     android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
-    <TextView
-      style="@style/VMTxt"
+    <TextView style="@style/VMTxt"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:gravity="center_vertical|start"
       android:text="Info"/>
-    <ImageButton
-      style="@style/StpBtn"
+    <ImageButton style="@style/StpBtn"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_vertical|start"

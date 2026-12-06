@@ -1,3 +1,4 @@
+@file:Suppress("kt.usePropertyAccess")
 package com.ccko.pikxplus.viewers.img
 import android.graphics.drawable.Animatable
 import android.os.Build
@@ -173,6 +174,7 @@ class VpAdpt(
       // Load with Coil (handles all formats, including animated)
       loadWithCoil(item, position)
     }
+    @Suppress("kt.unreachable")
     private fun loadWithCoil(item: MediaItems, position: Int) {
       imageView.load(item.uri) {
         crossfade(true)

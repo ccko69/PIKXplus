@@ -88,21 +88,21 @@ class ImgSetDlg(
   /** Read current pref values synchronously and apply them to local state. Call this AFTER bindHotspotViews/bindSlideshow/bindVpAdpt but BEFORE observe(). */
   fun seedFromPrefs() {
     val p = repo.sharedPrefs
-    hotspotEnabled             = p.getBoolean(PrefKeys.IMG_HOTSPOT, true)
-    slideshowLoopEnabled       = p.getBoolean(PrefKeys.IMG_LOOP, false)
+    hotspotEnabled = p.getBoolean(PrefKeys.IMG_HOTSPOT, true)
+    slideshowLoopEnabled = p.getBoolean(PrefKeys.IMG_LOOP, false)
     slideshowAutoRotateEnabled = p.getBoolean(PrefKeys.IMG_AUTO_ROTATION, false)
     slideshowAutoMirrorEnabled = p.getBoolean(PrefKeys.IMG_MIRROR, false)
-    maxBrightnessEnabled       = p.getBoolean(PrefKeys.IMG_MAX_BRIGHTNESS, false)
-    keepScreenOnEnabled        = p.getBoolean(PrefKeys.GEN_KEEP_SCREEN, true)
+    maxBrightnessEnabled = p.getBoolean(PrefKeys.IMG_MAX_BRIGHTNESS, false)
+    keepScreenOnEnabled = p.getBoolean(PrefKeys.GEN_KEEP_SCREEN, true)
     slideshowAutoRotateDirection =
-      p.getString(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable") ?: "disable"
-    slideshowAnimation         = p.getString(PrefKeys.IMG_ANIMATION, "fade") ?: "fade"
+    p.getString(PrefKeys.IMG_AUTO_ROTATION_MODE, "disable") ?: "disable"
+    slideshowAnimation = p.getString(PrefKeys.IMG_ANIMATION, "fade") ?: "fade"
     // Color adjust
     // adjBrightness = p.getFloat("img_adj_brightness", 0f)
     // adjContrast   = p.getFloat("img_adj_contrast", 1f)
     // adjSaturation = p.getFloat("img_adj_saturation", 1f)
     adjBrightness = p.getFloat(PrefKeys.IMG_ADJ_BRIGHTNESS, 0f)
-    adjContrast   = p.getFloat(PrefKeys.IMG_ADJ_CONTRAST, 1f)
+    adjContrast = p.getFloat(PrefKeys.IMG_ADJ_CONTRAST, 1f)
     adjSaturation = p.getFloat(PrefKeys.IMG_ADJ_SATURATION, 1f)
     // Push to views/slideshow immediately
     applyHotspotVisibility(hotspotEnabled)
@@ -123,7 +123,7 @@ class ImgSetDlg(
             applyHotspotVisibility(it)
         }}
         launch { repo.imgLoopEnabled.collect {
-          slideshowLoopEnabled = it
+            slideshowLoopEnabled = it
         } }
         launch { repo.imgAutoRotation.collect { enabled ->
             slideshowAutoRotateEnabled = enabled
@@ -134,8 +134,8 @@ class ImgSetDlg(
             slideshowRef?.get()?.setRotationMirror(it)
         }}
         launch { repo.imgMaxBrightness.collect {
-           applyMaxBrightness(it)
-         }  }
+            applyMaxBrightness(it)
+        }  }
         launch { repo.genKeepScreenOn.collect { keepScreenOn(it) } }
         launch { repo.imgAutoRotateDirection.collect { direction ->
             slideshowAutoRotateDirection = direction
@@ -238,9 +238,9 @@ class VidSetDlg(
   fun bindPlayer(player: ExoPlayer) {
     playerRef = WeakReference(player)
     player.volume = when {
-      isMuted        -> 0f
+      isMuted -> 0f
       volBoostEnabled -> 2f
-      else           -> 1f
+      else -> 1f
     }
     player.repeatMode = if (isLooping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
   }
@@ -269,14 +269,12 @@ class VidSetDlg(
     syncBarEnabled = p.getBoolean(PrefKeys.VID_SYNC_BAR, false)
     pauseDisconnectedEnabled = p.getBoolean(PrefKeys.VID_PAUSE_DC, false)
     smartPreviousEnabled = p.getBoolean(PrefKeys.VID_SMART_PREVIOUS, false)
-    
     val landscapeMode = p.getString(PrefKeys.VID_LANDSCAPE_MODE, "portrait") ?: "portrait"
     when (landscapeMode) {
       "landscape" -> applyOrientation(true)
       "portrait" -> applyOrientation(false)
       "auto" -> {} // will re-evaluate when video dimensions are known
     }
-
     // Apply to already-bound player/controller
     if (maxBrightnessEnabled) applyMaxBrightnessVid(true)
     if (playerRef?.get() != null) {
@@ -299,9 +297,9 @@ class VidSetDlg(
             val player = playerRef?.get()
             if (player != null) {
               player.volume = when {
-                it             -> 0f
+                it -> 0f
                 volBoostEnabled -> 2f
-                else           -> 1f
+                else -> 1f
               }
             }
             vidCtrlRef?.get()?.setMuted(it)
@@ -334,14 +332,13 @@ class VidSetDlg(
             val player = playerRef?.get() ?: return@collect
             player.volume = when {
               isMuted -> 0f
-              it      -> 2f  // boost = 2x
-              else    -> 1f
+              it -> 2f  // boost = 2x
+              else -> 1f
             }
         }}
         launch { repo.vidSyncBar.collect { syncBarEnabled = it } }
         launch { repo.vidPauseDisconnected.collect { pauseDisconnectedEnabled = it } }
         launch { repo.vidSmartPrevious.collect { smartPreviousEnabled = it } }
-        
       }
     }
   }
@@ -351,7 +348,7 @@ class VidSetDlg(
     val activity = mainActivity ?: return
     if (enableLandscape) activity.toggleOrientation() else activity.toggleOrientationReset()
   }
- /* private fun toggleOri(enable: Boolean) {
+  /* private fun toggleOri(enable: Boolean) {
     val activity = mainActivity ?: return
     if (enable) activity.toggleOrientation() else activity.toggleOrientationReset()
   } */

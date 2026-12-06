@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.viewpager2.widget.ViewPager2
@@ -73,18 +74,19 @@ class SlideShowCtrl(
         view.animate().cancel() // Cancel any ongoing animations
         view.animate()
         .alpha(0f)
-        .setDuration(1000)
+        // .setDuration(1000)
+        .setDuration(duration / 2)
         .setInterpolator(AccelerateInterpolator())
         .withEndAction {
           loadNext.run() // Switch item while invisible
-          view.alpha = 1f
+          view.alpha = 0f
           // Wait for the next frame to ensure the new item is laid out
           view.post {
             view.animate()
             .alpha(1f)
-            .setDuration(1000)
-            // .setDuration(duration / 2)
-            .setInterpolator(DecelerateInterpolator())
+            // .setDuration(1000)
+            .setDuration(duration / 2)
+            .setInterpolator(AccelerateInterpolator())
             .start()
           }
         }
@@ -120,7 +122,7 @@ class SlideShowCtrl(
         view.animate()
         .scaleX(targetFillScale)
         .scaleY(targetFillScale)
-        .setInterpolator(AccelerateInterpolator())
+        .setInterpolator(AccelerateDecelerateInterpolator())
         // .setDuration(300)
         .setDuration(duration - (duration))
         .withEndAction {
@@ -135,7 +137,7 @@ class SlideShowCtrl(
             .scaleY(targetFillScale)
             .setDuration(duration + (duration))
             // .setDuration(duration - (duration))
-            .setInterpolator(AccelerateInterpolator())
+            .setInterpolator(AccelerateDecelerateInterpolator())
             .start()
           }
         }
@@ -151,7 +153,7 @@ class SlideShowCtrl(
         .scaleY(targetFillScale)
         .setDuration(duration - (duration))
         // .setDuration(duration / 2)
-        .setInterpolator(AccelerateInterpolator())
+        .setInterpolator(AccelerateDecelerateInterpolator())
         .withEndAction {
           loadNext.run()
           // Set initial state: invisible and fitScreen (1.0f)
@@ -165,7 +167,7 @@ class SlideShowCtrl(
             .scaleX(targetFillScale)
             .scaleY(targetFillScale)
             .setDuration(duration + (duration))
-            .setInterpolator(DecelerateInterpolator())
+            .setInterpolator(AccelerateDecelerateInterpolator())
             .start()
           }
         }
@@ -219,6 +221,14 @@ class SlideShowCtrl(
     if (!isRunning) return
     isRunning = false
     timer.stop()
+    
+    viewPager.apply {
+      scaleX = 1f
+      scaleY = 1f
+      translationX = 0f
+      translationY = 0f
+      alpha = 1f
+    }
   }
   fun cleanup() {
     stop()
@@ -250,13 +260,14 @@ class SlideShowCtrl(
       }
     }
     // Reset viewPager transforms before transition
-    viewPager.apply {
+   /* viewPager.apply {
       scaleX = 1f
       scaleY = 1f
       translationX = 0f
       translationY = 0f
       alpha = 1f
     }
+    */
     val savedDelay = prefs.getInt("slideshow_delay", 5)
     val animDuration = savedDelay * 1000L
     val page = adapter.getZoomablePageAt(nextPosition)

@@ -2,7 +2,6 @@ package com.ccko.pikxplus
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -10,7 +9,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -21,7 +19,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.ccko.pikxplus.shared.MainFrgAdpt
 import com.ccko.pikxplus.shared.SharedVM
-import com.ccko.pikxplus.shared.data.MSRepo
 import com.ccko.pikxplus.shared.data.MediaItems
 import com.ccko.pikxplus.shared.utils.Constants
 import com.ccko.pikxplus.shared.utils.PermissionHelper
@@ -29,12 +26,9 @@ import com.ccko.pikxplus.ux.albums.AlbumsFrg
 import com.ccko.pikxplus.ux.photos.PhotosFrg
 import com.ccko.pikxplus.ux.settings.SetRepo
 import com.ccko.pikxplus.viewers.img.ImgFrg
-import com.ccko.pikxplus.viewers.vid.VidFrg
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 class MainActivity :
 AppCompatActivity(),
 AlbumsFrg.OnAlbumSelectedListener,
@@ -44,13 +38,10 @@ ImgFrg.OnImageDeletedListener {
   private lateinit var fragmentContainer: View
   private lateinit var uiOverlay: ViewGroup
   private lateinit var sharedViewModel: SharedVM
-  private val msRepo by lazy { MSRepo(applicationContext) }
   val settingsRepo by lazy { SetRepo(applicationContext) }
-  private var imgFragment: ImgFrg? = null
   private var currentOverlayView: View? = null
   private var isViewerActive = false
   private var isPortrait = true
-  private var originalOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
   private val permissionLauncher =
   registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
     handlePermissionResult()
@@ -93,7 +84,6 @@ ImgFrg.OnImageDeletedListener {
       }
     }
   }
-
   /** In-app video open → dedicated VideoViewerActivity (no Recents tile). */
   fun openVideoPlayer(mediaList: List<MediaItems>, videoIndex: Int) {
     val intent = com.ccko.pikxplus.viewers.ViewerIntents.videoIntent(this).apply {
@@ -374,7 +364,6 @@ ImgFrg.OnImageDeletedListener {
         }
     })
   }
-
   companion object {
     /**
      * App-wide SharedPreferences. Initialized from MainActivity or any viewer
@@ -384,28 +373,25 @@ ImgFrg.OnImageDeletedListener {
     @JvmStatic
     @Volatile
     private var prefsRef: android.content.SharedPreferences? = null
-
     /** Non-null after [initPrefs]; prefer [prefsOr] when a Context is available. */
     @JvmStatic
     val prefs: android.content.SharedPreferences
-      get() = prefsRef
-        ?: throw UninitializedPropertyAccessException(
-          "MainActivity.prefs not initialized — call MainActivity.initPrefs(context) first"
-        )
-
+    get() = prefsRef
+    ?: throw UninitializedPropertyAccessException(
+      "MainActivity.prefs not initialized — call MainActivity.initPrefs(context) first"
+    )
     @JvmStatic
     fun prefsOr(context: android.content.Context): android.content.SharedPreferences {
       initPrefs(context)
       return prefsRef!!
     }
-
     @JvmStatic
     fun initPrefs(context: android.content.Context) {
       if (prefsRef == null) {
         synchronized(this) {
           if (prefsRef == null) {
-            prefsRef = android.preference.PreferenceManager
-              .getDefaultSharedPreferences(context.applicationContext)
+            prefsRef = androidx.preference.PreferenceManager
+            .getDefaultSharedPreferences(context.applicationContext)
           }
         }
       }

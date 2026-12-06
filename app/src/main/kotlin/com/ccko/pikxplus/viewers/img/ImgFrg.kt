@@ -1,11 +1,11 @@
 @file:Suppress("kt.usePropertyAccess")
-
 package com.ccko.pikxplus.viewers.img
 import android.content.Context
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.*
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.*
@@ -39,9 +39,9 @@ import com.ccko.pikxplus.viewers.img.ImgGstHandler
 import com.ccko.pikxplus.viewers.img.ImgVM
 import com.ccko.pikxplus.viewers.img.SlideShowCtrl
 import com.ccko.pikxplus.viewers.img.VpAdpt
-import com.ccko.pikxplus.viewers.vid.VidFrg
+// import com.ccko.pikxplus.viewers.vid.VidFrg
 import com.google.android.material.button.MaterialButton
-import com.helper.ImageMatrixController
+// import com.helper.ImageMatrixController
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 /**
@@ -55,8 +55,8 @@ class ImgFrg : Fragment() {
   companion object {
     private const val TAG = "ImgFrg"
     private const val PREF_KEY_SLIDESHOW_DELAY = "slideshow_delay"
-    private const val PREF_KEY_AUTO_ENHANCE = "slideshow_enhance"
-    private const val PREF_KEY_AUTO_MIRROR = "slideshow_mirror"
+    // private const val PREF_KEY_AUTO_ENHANCE = "slideshow_enhance"
+    // private const val PREF_KEY_AUTO_MIRROR = "slideshow_mirror"
   }
   interface OnImageDeletedListener {
     fun onImageDeleted(deletedIndex: Int)
@@ -87,9 +87,9 @@ class ImgFrg : Fragment() {
   private var adapter:        VpAdpt? = null
   private var stripAdapter:   PhotosAdpt? = null
   private var gestureHandler: ImgGstHandler? = null
-  private var matrixCtrl: ImageMatrixController? = null
-  private var playOverlay:           View? = null
-  private var playButtonOverlayView: View? = null
+  // private var matrixCtrl: ImageMatrixController? = null
+  // private var playOverlay:           View? = null
+  // private var playButtonOverlayView: View? = null
   // ===== VIEW MODELS, SHARED VM, ADAPTER, GESTURE, SLIDESHOW =====
   private lateinit var viewerViewModel:    ImgVM
   private lateinit var sharedViewModel:    SharedVM
@@ -103,7 +103,7 @@ class ImgFrg : Fragment() {
   private lateinit var slideshow:          SlideShowCtrl
   // ===== STATE =====
   private var isUiVisible = true
-  private var isInfoVisible = false
+  // private var isInfoVisible = false
   private var isEnhanced = false
   // var isMaxBrightness: Boolean = true; private set
   var isSlideshowAutoRotateDirection = "right"; // private set
@@ -425,12 +425,12 @@ class ImgFrg : Fragment() {
       if (fabMenu.isExpandedNow) {
         fabMenu.toggle()
       } else {
-        fabMenu.setVisible(true, 0.4f)
+        fabMenu.setVisible(true, 0.2f)
       }
     } else {
       showUiElements()
       (activity as? ViewerHost)?.setViewerSystemBarsVisible(true)
-      fabMenu.setVisible(true, 0.4f)
+      fabMenu.setVisible(true, 0.5f)
     }
   }
   private fun hideUiElements() {
@@ -455,7 +455,7 @@ class ImgFrg : Fragment() {
   private fun showUiElements() {
     topBar.animate()
     .alpha(0f)
-   .translationY(0f)
+    .translationY(0f)
     // .translationY(-topBar.height.toFloat())
     .setInterpolator(DecelerateInterpolator())
     .setDuration(600)
@@ -492,24 +492,22 @@ class ImgFrg : Fragment() {
     .start()
   }
   // ===== floating button's Items =====
-
   /** Prefs without requiring MainActivity to have been launched. */
   // private fun appPrefs() : android.content.SharedPreferences = appPrefs() or (requireContext()))
   private fun appPrefs(): android.content.SharedPreferences {
     return MainActivity.prefsOr(requireContext())
   }
-
   private fun initFabMenu(root: View) {
     val container = root.findViewById<FrameLayout>(R.id.fabContainer)
     val children = listOf(// Child buttons (order matters)
-      btnMirrorV,
-      btnMirrorH,
-      btnRotateR,
       btnDel,
+      btnInfo,
+      btnMirrorV,
+      btnRotateR,
       btnSlideshow,
       btnEnhance,
+      btnMirrorH,
       btnRotateL,
-      btnInfo,
       btnOrientation,
     )
     // Create FloatMenu
@@ -544,7 +542,7 @@ class ImgFrg : Fragment() {
     // Parent click -> toggle
     btnParent.setOnClickListener {
       fabMenu.toggle()
-      val alpha = if (fabMenu.isExpandedNow) 0.4f else 0.4f
+      val alpha = if (fabMenu.isExpandedNow) 0.5f else 0.2f
       fabMenu.setVisible(true, alpha)
     }
     btnParent.setOnLongClickListener {
@@ -624,7 +622,6 @@ class ImgFrg : Fragment() {
           val media = viewerViewModel.getCurrentMedia() ?: return@setOnClickListener
           opsHelper.promptMoveToPikx(media)
         }
-
         content.findViewById<View>(R.id.btn_more_slideshow).setOnClickListener {
           askForSlideShowInterval()
           floatWin?.dismiss()
@@ -633,6 +630,7 @@ class ImgFrg : Fragment() {
           toggleAutoEnhance()
         }
         content.findViewById<View>(R.id.btn_more_info).setOnClickListener {
+          // toggleInfoVisibility()
           showImageInfo()
         }
       },
@@ -641,7 +639,7 @@ class ImgFrg : Fragment() {
       FloatWin.AnimationConfig(
         duration = 600,
         interpolator = AccelerateInterpolator(),
-        type = FloatWin.AnimationType.SLIDE_DOWN
+        type = FloatWin.AnimationType.SLIDE_LEFT
       )
     )
   }
@@ -656,14 +654,14 @@ class ImgFrg : Fragment() {
       adapter = adapter!!,
       uiCallback = object : SlideShowCtrl.UiCallback {
         override fun onSlideShowStarted() {
-          fabMenu.setVisible(true, 0.4f)
+          fabMenu.setVisible(true, 0.2f)
           hideUiElements()
         }
         override fun onSlideShowStopped() {
           viewPagerImg.scaleX = 1f
           viewPagerImg.scaleY = 1f
           showUiElements()
-          fabMenu.setVisible(true, 0.4f)
+          fabMenu.setVisible(true, 0.5f)
         }
     })
     imgSetDlg.bindSlideshow(slideshow)
@@ -791,7 +789,8 @@ class ImgFrg : Fragment() {
       val nextPosition = viewPagerImg.currentItem + 1
       val nextPage = adapter?.getZoomablePageAt(nextPosition)
       val NPageIv = if (nextPage is ImageViewZoomablePage) nextPage else null
-      val nextItem = viewerViewModel.mediaList.value?.getOrNull(nextPosition)
+      val nextItem = viewerViewModel.mediaList.value.getOrNull(nextPosition)
+      // val nextItem = viewerViewModel.mediaList.value?.getOrNull(nextPosition)
       preparePageForDisplay(NPageIv, nextItem)
       viewPagerImg.animate()
       .alpha(1f)
@@ -814,7 +813,7 @@ class ImgFrg : Fragment() {
       val prevPosition = viewPagerImg.currentItem - 1
       val prevPage = adapter?.getZoomablePageAt(prevPosition)
       val PPageIv = if (prevPage is ImageViewZoomablePage) prevPage else null
-      val prevItem = viewerViewModel.mediaList.value?.getOrNull(prevPosition)
+      val prevItem = viewerViewModel.mediaList.value.getOrNull(prevPosition)
       preparePageForDisplay(PPageIv, prevItem)
       viewPagerImg.animate()
       .alpha(1f)
@@ -829,6 +828,50 @@ class ImgFrg : Fragment() {
   }
   // ===== DELETE =====
   private fun confirmDeleteImage() {
+    val ctx = context ?: return
+    floatWin = FloatWin(ctx, viewPagerImg)
+    val widthPx = (300 * resources.displayMetrics.density).toInt()
+    val media = viewerViewModel.getCurrentMedia() ?: return
+    floatWin?.show(
+      R.layout.float_img_info,
+      widthPx,
+      ViewGroup.LayoutParams.WRAP_CONTENT,
+      0,
+      0,
+      Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL,
+      { content ->
+        val btnConfirm = content.findViewById<View>(R.id.btn_confirm)
+        btnConfirm.visibility = View.VISIBLE
+        val deleteTitle = content.findViewById<TextView>(R.id.txt_title)
+        deleteTitle.text = "Do you want to Delete Permanently?"
+        val deleteMsg = content.findViewById<TextView>(R.id.txt_details)
+        deleteMsg.text = buildString {
+          append("${if (media.isVideo()) "Video" else "Image"} ")        // img or vid
+          append("Name: ${media.name}\n")                                // file name
+          append("${formatSize(media.size)} - ")                         // Size
+          if (media.isVideo()) append("${media.getFormattedDuration()} ")   // Duration if it's Vid
+          append("${media.width}x${media.height}\n")                     // dimensions
+          append("${media.relativePath}${media.name}\n")
+          append("(This cannot be undone.)")
+        }
+        content.findViewById<View>(R.id.btn_close).setOnClickListener {
+          floatWin?.dismiss()
+        }
+        // content.findViewById<View>(R.id.btn_confirm).setOnClickListener {
+        btnConfirm.setOnClickListener {
+          floatWin?.dismiss()
+          deleteCurrentImage()
+        }
+      },
+      false,
+      false,
+      FloatWin.AnimationConfig(
+        duration = 500,
+        interpolator = AccelerateDecelerateInterpolator(),
+        type = FloatWin.AnimationType.SCALE
+      )
+    )
+    /*
     val media = viewerViewModel.getCurrentMedia() ?: return
     val deleteMsg = buildString {
       append("${if (media.isVideo()) "Video" else "Image"} ")        // img or vid
@@ -845,6 +888,7 @@ class ImgFrg : Fragment() {
     .setPositiveButton("Delete") { _, _ -> deleteCurrentImage() }
     .setNegativeButton("Cancel", null)
     .show()
+     */
   }
   private fun deleteCurrentImage() {
     val media = viewerViewModel.getCurrentMedia() ?: return
@@ -859,7 +903,7 @@ class ImgFrg : Fragment() {
   // ===== INFO =====
   private fun toggleInfoVisibility() {
     if (floatWin?.isShowing() == true) {
-      floatWin?.dismissAnimated(   // hide
+      floatWin?.dismissAnimated(// hide
         FloatWin.AnimationConfig(
           duration = 500,
           interpolator = AccelerateInterpolator(),
@@ -883,6 +927,8 @@ class ImgFrg : Fragment() {
       0,
       Gravity.BOTTOM or Gravity.CENTER,
       { content ->
+        val  btnConfirm = content.findViewById<View>(R.id.btn_confirm)
+        btnConfirm.visibility = View.GONE
         val titleTxt = content.findViewById<TextView>(R.id.txt_title)
         titleTxt.text = "Name: ${media.name}"
         val detailTxt = content.findViewById<TextView>(R.id.txt_details)

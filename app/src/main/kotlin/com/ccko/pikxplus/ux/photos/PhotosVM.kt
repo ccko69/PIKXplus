@@ -64,7 +64,7 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     this.folderName = folderName
     // A saved Name/Random choice only applies where the whole collection is loaded.
     currentSortMode =
-      if (isSortSupported(requestedSortMode)) requestedSortMode else SortMode.DATE_DESC
+    if (isSortSupported(requestedSortMode)) requestedSortMode else SortMode.DATE_DESC
     loadMedia(reset = true)
   }
   /** Load more items when user scrolls near the end. */
@@ -106,10 +106,10 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
    * are only offered for physical albums, which are loaded completely.
    */
   fun isSortSupported(mode: SortMode): Boolean = mode.pagedSort != null || !isPagedCollection()
-
-  private fun isPagedCollection(): Boolean =
-    !MediaBrowseLoadPolicy.shouldLoadEntireAlbum(albumId, folderName)
-
+  private fun isPagedCollection(): Boolean = !MediaBrowseLoadPolicy.shouldLoadEntireAlbum(albumId, folderName)
+  // fun isSortSupported(mode: SortMode): Boolean = mode.pagedSort != null || !isPagedCollection()
+  // private fun isPagedCollection(): Boolean = !MediaBrowseLoadPolicy.LoadEntireAlbum(albumId, folderName)
+  // private fun isPagedCollection(): Boolean = !MediaBrowseLoadPolicy.shouldLoadEntireAlbum(albumId, folderName)
   /**
    * Change sort mode. Returns false, changing nothing, when the collection cannot be
    * ordered that way (see [isSortSupported]). Switching between paged orders restarts
@@ -265,7 +265,7 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     _mediaList.value = sorted
   }
   // ===== SORT =====
-  private fun sortMediaList(list: MutableList<MediaItems>) {
+  /*private fun sortMediaList(list: MutableList<MediaItems>) {
     val paged = currentSortMode.pagedSort
     if (paged != null) {
       // Same comparator as the repository's SQL/merge order, including tie-breaks.
@@ -277,6 +277,29 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
       SortMode.NAME_DESC -> list.sortWith(NATURAL_NAME_COMPARATOR.reversed())
       SortMode.RANDOM -> list.shuffle(java.util.Random(System.nanoTime()))
       else -> Unit // Date and Size handled above
+    }
+  }*/
+  private var randomOrder: List<String>? = null  // stableKeys in shuffled order
+  private fun sortMediaList(list: MutableList<MediaItems>) {
+    val paged = currentSortMode.pagedSort
+    if (paged != null) {
+      list.sortWith(pagedItemComparator(paged))
+      return
+    }
+    when (currentSortMode) {
+      SortMode.NAME_ASC -> list.sortWith(NATURAL_NAME_COMPARATOR)
+      SortMode.NAME_DESC -> list.sortWith(NATURAL_NAME_COMPARATOR.reversed())
+      SortMode.RANDOM -> {
+        // Rebuild the shuffled order only when the underlying set changes
+        val currentKeys = list.map { it.stableKey }.toSet()
+        val cached = randomOrder
+        if (cached == null || cached.toSet() != currentKeys) {
+          randomOrder = list.map { it.stableKey }.shuffled()
+        }
+        val order = randomOrder!!.withIndex().associate { (i, k) -> k to i }
+        list.sortBy { order[it.stableKey] ?: Int.MAX_VALUE }
+      }
+      else -> Unit
     }
   }
   // ===== FILTER =====
@@ -318,8 +341,10 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
   companion object {
     /** Natural sort: "IMG_1, IMG_2, IMG_10" instead of "IMG_1, IMG_10, IMG_2". */
     val NATURAL_NAME_COMPARATOR = Comparator<MediaItems> { a, b ->
-      val s1 = a.name ?: return@Comparator -1
-      val s2 = b.name ?: return@Comparator 1
+      val s1 = a.name
+      val s2 = b.name
+      // val s1 = a.name ?: return@Comparator -1
+      // val s2 = b.name ?: return@Comparator 1
       var i = 0; var j = 0
       val len1 = s1.length; val len2 = s2.length
       while (i < len1 && j < len2) {

@@ -449,7 +449,8 @@ class MSRepo(private val context: Context) {
             }
             else -> MediaItems.MediaType.IMAGE
           }
-          if (isAnimatedFilter && !filter!!.shouldIncludeAnimatedItem(
+          if (isAnimatedFilter && !filter.shouldIncludeAnimatedItem(
+          // if (isAnimatedFilter && !filter!!.shouldIncludeAnimatedItem(
               mimeType, isAnimatedWebp = type == MediaItems.MediaType.ANIMATED &&
               mimeType.equals("image/webp", ignoreCase = true)
           )) continue
