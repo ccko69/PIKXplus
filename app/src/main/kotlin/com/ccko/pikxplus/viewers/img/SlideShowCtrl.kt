@@ -8,7 +8,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
 import androidx.viewpager2.widget.ViewPager2
 import com.ccko.pikxplus.ux.settings.ImgSetDlg
 import com.ccko.pikxplus.viewers.img.ImgVM
@@ -72,10 +71,11 @@ class SlideShowCtrl(
       /** 1. Fade transition - fade out, load next, fade in */
       fun fadeTransition(view: View, loadNext: Runnable, duration: Long) {
         view.animate().cancel() // Cancel any ongoing animations
+        val c = if (duration >= 5000) 5000 else duration
         view.animate()
         .alpha(0f)
         // .setDuration(1000)
-        .setDuration(duration / 2)
+        .setDuration(c / 2)
         .setInterpolator(AccelerateInterpolator())
         .withEndAction {
           loadNext.run() // Switch item while invisible
@@ -85,21 +85,21 @@ class SlideShowCtrl(
             view.animate()
             .alpha(1f)
             // .setDuration(1000)
-            .setDuration(duration / 2)
+            .setDuration(duration / 4)
             .setInterpolator(AccelerateInterpolator())
             .start()
           }
         }
         .start()
       }
-      /** 3. Slide transition - slide out left, load next, slide in from right */
+      /** 2. Slide transition - slide out left, load next, slide in from right */
       fun slideTransition(view: View, loadNext: Runnable, duration: Long) {
         view.animate().cancel()
         val slideDistance = view.width.toFloat()
         view.animate()
         .translationX(-slideDistance)
-        .setDuration(200)
-        // .setDuration(duration / 2)
+        // .setDuration(500)
+        .setDuration(duration / 2)
         .setInterpolator(AccelerateInterpolator())
         .withEndAction {
           loadNext.run() // Switch item while off-screen
@@ -107,14 +107,14 @@ class SlideShowCtrl(
           view.post {
             view.animate()
             .translationX(0f) // Slide back to center
-            .setDuration(200)
+            .setDuration(500)
             .setInterpolator(AccelerateInterpolator())
             .start()
           }
         }
         .start()
       }
-      /** 2. Scale transition - fade out, switch, scale from 1f (fit) to 1.2f (fill) */
+      /** 3. Scale transition - fade out, switch, scale from 1f (fit) to 1.2f (fill) */
       fun scaleTransition(view: View, loadNext: Runnable, duration: Long) {
         view.animate().cancel()
         val targetFillScale = 1.4f // Adjust this value if you want more or less zoom
@@ -221,7 +221,6 @@ class SlideShowCtrl(
     if (!isRunning) return
     isRunning = false
     timer.stop()
-    
     viewPager.apply {
       scaleX = 1f
       scaleY = 1f
@@ -245,7 +244,7 @@ class SlideShowCtrl(
     uiCallback.onSlideShowStopped()
   }
   private fun showNextImageWithTransition() {
-    val totalCount = viewModel.mediaList.value?.size ?: 0
+    val totalCount = viewModel.mediaList.value.size ?: 0
     if (totalCount == 0) {
       stop()
       return
@@ -260,7 +259,7 @@ class SlideShowCtrl(
       }
     }
     // Reset viewPager transforms before transition
-   /* viewPager.apply {
+    /* viewPager.apply {
       scaleX = 1f
       scaleY = 1f
       translationX = 0f
@@ -271,7 +270,7 @@ class SlideShowCtrl(
     val savedDelay = prefs.getInt("slideshow_delay", 5)
     val animDuration = savedDelay * 1000L
     val page = adapter.getZoomablePageAt(nextPosition)
-    val item = viewModel.mediaList.value?.getOrNull(nextPosition)
+    val item = viewModel.mediaList.value.getOrNull(nextPosition)
     // Prepare the NEXT page's state BEFORE the transition starts
     if (page is ImageViewZoomablePage && item != null) {
       val rotateSide = if (settings.slideshowAutoRotateDirection == "right") 90f else -90f

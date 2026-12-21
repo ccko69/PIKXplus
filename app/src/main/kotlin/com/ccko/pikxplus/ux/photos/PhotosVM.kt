@@ -2,17 +2,8 @@ package com.ccko.pikxplus.ux.photos
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.ccko.pikxplus.shared.data.MSRepo
-import com.ccko.pikxplus.shared.data.MediaBrowseFilter
-import com.ccko.pikxplus.shared.data.MediaBrowseLoadPolicy
-import com.ccko.pikxplus.shared.data.MediaCursor
-import com.ccko.pikxplus.shared.data.MediaItems
-import com.ccko.pikxplus.shared.data.PagedSort
-import com.ccko.pikxplus.shared.data.PagedSortField
-import com.ccko.pikxplus.shared.data.lastPagedCursor
-import com.ccko.pikxplus.shared.data.pagedItemComparator
+import com.ccko.pikxplus.shared.data.*
 import com.ccko.pikxplus.shared.utils.Constants
-import java.math.BigInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,9 +13,11 @@ import kotlinx.coroutines.launch
  * Handles batch loading, sorting, and filtering.
  *
  * Physical album sessions load all lightweight MediaItems metadata in one
- * background query. The synthetic All Media collection remains keyset-paged.
- * Filters are applied by MSRepo before counting and paging, then the loaded
- * subset is defensively filtered/sorted for UI-only metadata updates.
+ * background query. The synthetic All Media collection is keyset-paged while it is
+ * ordered by Date or Size (both are MediaStore columns). Name and Random cannot be
+ * paged, so choosing either one in All Media loads the whole collection once, which
+ * makes the order global. Filters are applied by MSRepo before counting and paging,
+ * then the loaded subset is defensively filtered/sorted for UI-only metadata updates.
  */
 class PhotosVM(application: Application) : AndroidViewModel(application) {
   private val repository = MSRepo(application)
@@ -45,9 +38,9 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
   private var albumId: String? = null
   private var albumName: String? = null
   private var folderName: String? = null
-  /** The user's saved choice. It may be unsupported by the current collection. */
+  /** The user's last chosen sort. Every mode is available in every collection. */
   private var requestedSortMode = SortMode.DATE_DESC
-  /** The mode actually applied to the current collection (see [isSortSupported]). */
+  /** The mode applied to the current collection. */
   private var currentSortMode = SortMode.DATE_DESC
   private var currentFilter: MediaBrowseFilter? = null
   private var loadGeneration: Long = 0L
@@ -62,9 +55,7 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     this.albumId = albumId
     this.albumName = albumName
     this.folderName = folderName
-    // A saved Name/Random choice only applies where the whole collection is loaded.
-    currentSortMode =
-    if (isSortSupported(requestedSortMode)) requestedSortMode else SortMode.DATE_DESC
+    currentSortMode = requestedSortMode
     loadMedia(reset = true)
   }
   /** Load more items when user scrolls near the end. */
@@ -100,29 +91,39 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     if (anyChanged) emitDerived() // ← only ONE emission regardless of N
   }
   /**
-   * Whether [mode] can be ordered consistently across the whole current collection.
-   * Date and Size are keyset-paged by MediaStore, so every page, the grid and the image
-   * viewer share one order. Name (natural order) and Random cannot be paged, so they
-   * are only offered for physical albums, which are loaded completely.
+   * Every sort mode works in every collection, so this is always true. It is kept so
+   * callers that still ask do not need to change. In All Media, Name and Random are
+   * made global by loading the whole collection (see [loadsEntireCollection]).
    */
-  fun isSortSupported(mode: SortMode): Boolean = mode.pagedSort != null || !isPagedCollection()
-  private fun isPagedCollection(): Boolean = !MediaBrowseLoadPolicy.shouldLoadEntireAlbum(albumId, folderName)
-  // fun isSortSupported(mode: SortMode): Boolean = mode.pagedSort != null || !isPagedCollection()
-  // private fun isPagedCollection(): Boolean = !MediaBrowseLoadPolicy.LoadEntireAlbum(albumId, folderName)
-  // private fun isPagedCollection(): Boolean = !MediaBrowseLoadPolicy.shouldLoadEntireAlbum(albumId, folderName)
+  @Suppress("UNUSED_PARAMETER")
+  fun isSortSupported(mode: SortMode): Boolean = true
+  /** True for the synthetic All Media collection, which is too large to always load whole. */
+  private fun isPagedCollection(): Boolean =
+  !MediaBrowseLoadPolicy.shouldLoadEntireAlbum(albumId, folderName)
   /**
-   * Change sort mode. Returns false, changing nothing, when the collection cannot be
-   * ordered that way (see [isSortSupported]). Switching between paged orders restarts
-   * paging from the first page so the loaded window always matches the global order.
+   * Whether [mode] needs every row of the current collection in memory: physical
+   * albums always, and All Media whenever the order has no MediaStore column to
+   * page by (Name, Random).
+   */
+  private fun loadsEntireCollection(mode: SortMode): Boolean =
+  !isPagedCollection() || mode.pagedSort == null
+  /**
+   * Change sort mode. Returns true when it was applied. Switching between orders that
+   * need a different load (paged Date/Size vs. whole-collection Name/Random, or a
+   * different paged column or direction) restarts loading from the beginning, so the
+   * loaded window always matches the order shown. Random re-shuffles on every tap.
    */
   fun setSortMode(sortMode: SortMode): Boolean {
     requestedSortMode = sortMode
-    if (!isSortSupported(sortMode)) return false
-    // Random always re-shuffles even when already selected
     if (currentSortMode == sortMode && sortMode != SortMode.RANDOM) return true
-    val previousPaged = currentSortMode.pagedSort
+    val previousMode = currentSortMode
     currentSortMode = sortMode
-    if (isPagedCollection() && sortMode.pagedSort != previousPaged) {
+    if (sortMode == SortMode.RANDOM) randomOrder = null
+    val wholeBefore = loadsEntireCollection(previousMode)
+    val wholeNow = loadsEntireCollection(sortMode)
+    val needsReload = isPagedCollection() &&
+    (wholeBefore != wholeNow || (!wholeNow && sortMode.pagedSort != previousMode.pagedSort))
+    if (needsReload) {
       loadMedia(reset = true)
     } else {
       emitDerived()
@@ -193,7 +194,10 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     val requestAlbumName = albumName
     val requestFolderName = folderName
     val requestFilter = currentFilter
-    val eagerAlbumLoad = MediaBrowseLoadPolicy.shouldLoadEntireAlbum(requestAlbumId, requestFolderName)
+    // Physical albums, and All Media ordered by Name/Random, load everything at once.
+    val eagerAlbumLoad =
+    MediaBrowseLoadPolicy.shouldLoadEntireAlbum(requestAlbumId, requestFolderName) ||
+    currentSortMode.pagedSort == null
     val requestCursor = pageCursor
     val requestSort = currentSortMode.pagedSort ?: PagedSort.DEFAULT
     viewModelScope.launch {
@@ -205,8 +209,8 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
           if (requestGeneration != loadGeneration) return@launch
           _totalCount.value = count
         }
-        // Physical albums load all lightweight media metadata immediately.
-        // All Media stays paged. Thumbnail decoding remains on-demand in Glide.
+        // Whole-collection loads read lightweight metadata only; thumbnail decoding
+        // remains on-demand in Glide. All Media ordered by Date/Size stays paged.
         val newItems = repository.loadMediaForAlbum(
           albumId = requestAlbumId,
           albumName = requestAlbumName,
@@ -265,24 +269,11 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     _mediaList.value = sorted
   }
   // ===== SORT =====
-  /*private fun sortMediaList(list: MutableList<MediaItems>) {
-    val paged = currentSortMode.pagedSort
-    if (paged != null) {
-      // Same comparator as the repository's SQL/merge order, including tie-breaks.
-      list.sortWith(pagedItemComparator(paged))
-      return
-    }
-    when (currentSortMode) {
-      SortMode.NAME_ASC -> list.sortWith(NATURAL_NAME_COMPARATOR)
-      SortMode.NAME_DESC -> list.sortWith(NATURAL_NAME_COMPARATOR.reversed())
-      SortMode.RANDOM -> list.shuffle(java.util.Random(System.nanoTime()))
-      else -> Unit // Date and Size handled above
-    }
-  }*/
   private var randomOrder: List<String>? = null  // stableKeys in shuffled order
   private fun sortMediaList(list: MutableList<MediaItems>) {
     val paged = currentSortMode.pagedSort
     if (paged != null) {
+      // Same comparator as the repository's SQL/merge order, including tie-breaks.
       list.sortWith(pagedItemComparator(paged))
       return
     }
@@ -328,7 +319,8 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
   // ===== COMPARATORS =====
   /**
    * [pagedSort] is non-null for orders MediaStore can page with a keyset cursor
-   * (Date, Size). Name and Random have none and need a fully loaded collection.
+   * (Date, Size). Name and Random have none, so in All Media they load the whole
+   * collection instead of pages.
    */
   enum class SortMode(val pagedSort: PagedSort?) {
     NAME_ASC(null), NAME_DESC(null),
@@ -339,12 +331,16 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
     RANDOM(null)
   }
   companion object {
-    /** Natural sort: "IMG_1, IMG_2, IMG_10" instead of "IMG_1, IMG_10, IMG_2". */
+    /**
+     * Natural sort: "IMG_1, IMG_2, IMG_10" instead of "IMG_1, IMG_10, IMG_2".
+     *
+     * Allocation-free: digit runs are compared by length (after leading zeros) and then
+     * digit by digit, which is the same order as comparing their numeric values. This
+     * matters because Name in All Media now sorts every item on each re-emission.
+     */
     val NATURAL_NAME_COMPARATOR = Comparator<MediaItems> { a, b ->
       val s1 = a.name
       val s2 = b.name
-      // val s1 = a.name ?: return@Comparator -1
-      // val s2 = b.name ?: return@Comparator 1
       var i = 0; var j = 0
       val len1 = s1.length; val len2 = s2.length
       while (i < len1 && j < len2) {
@@ -353,18 +349,16 @@ class PhotosVM(application: Application) : AndroidViewModel(application) {
           // Skip leading zeros
           while (i < len1 && s1[i] == '0') i++
           while (j < len2 && s2[j] == '0') j++
-          val numStart1 = i; val numStart2 = j
+          val start1 = i; val start2 = j
           while (i < len1 && s1[i].isDigit()) i++
           while (j < len2 && s2[j].isDigit()) j++
-          val numStr1 = s1.substring(numStart1, i)
-          val numStr2 = s2.substring(numStart2, j)
-          val num1 = numStr1.ifEmpty { "0" }.toBigIntegerOrNull() ?: BigInteger.ZERO
-          val num2 = numStr2.ifEmpty { "0" }.toBigIntegerOrNull() ?: BigInteger.ZERO
-          val cmp = num1.compareTo(num2)
-          if (cmp != 0) return@Comparator cmp
-          // Equal numeric value: shorter string first (fewer leading zeros)
-          if (numStr1.length != numStr2.length) {
-            return@Comparator numStr2.length.compareTo(numStr1.length)
+          val run1 = i - start1
+          val run2 = j - start2
+          // A longer run (without leading zeros) is the larger number
+          if (run1 != run2) return@Comparator run1.compareTo(run2)
+          for (k in 0 until run1) {
+            val cmp = s1[start1 + k].compareTo(s2[start2 + k])
+            if (cmp != 0) return@Comparator cmp
           }
         } else {
           val cmp = c1.lowercaseChar().compareTo(c2.lowercaseChar())

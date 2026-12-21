@@ -600,7 +600,7 @@ class ImgFrg : Fragment() {
         }
         content.findViewById<View>(R.id.btn_more_delete).setOnClickListener {
           confirmDeleteImage()
-          floatWin?.dismiss()
+          // floatWin?.dismiss()
         }
         content.findViewById<View>(R.id.btn_more_rename)?.setOnClickListener {
           floatWin?.dismiss()

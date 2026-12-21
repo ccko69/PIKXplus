@@ -285,7 +285,7 @@ class PhotosFrg : Fragment() {
       PhotoViewMode.GRID -> GridLayoutManager(context, span).also { lm ->
         lm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
           override fun getSpanSize(position: Int): Int =
-          adapter?.spanSizeFor(position, lm.spanCount) ?: 1
+          adapter.spanSizeFor(position, lm.spanCount) ?: 1
         }
       }
     }
@@ -332,7 +332,7 @@ class PhotosFrg : Fragment() {
     .setPadding(0, 8, 12, 8)
     .setTrackDrawable(trackDrawable)
     .setThumbDrawable(thumbDrawable)
-    .apply {animHelper}
+    .apply{animHelper}
     // .setAnimationHelper(animHelper)
     .build()
   }
@@ -574,7 +574,7 @@ class PhotosFrg : Fragment() {
       val lm = recyclerView.layoutManager as? GridLayoutManager ?: return@post
       if (targetMedia >= 0) {
         // Map media index → adapter position (accounts for date headers)
-        val adapterPos = (0 until (adapter?.itemCount ?: 0)).firstOrNull {
+        val adapterPos = (0 until (adapter.itemCount ?: 0)).firstOrNull {
           adapter?.getMediaIndex(it) == targetMedia
         } ?: savedScrollIndex
         if (adapterPos >= 0) {

@@ -1,5 +1,6 @@
 @file:Suppress("kt.usePropertyAccess")
 package com.ccko.pikxplus.viewers.img
+import android.graphics.Color
 import android.graphics.drawable.Animatable
 import android.os.Build
 import android.util.SparseArray
@@ -8,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -33,7 +35,8 @@ import java.lang.ref.WeakReference
  * View types:
  *   - TYPE_IMAGE_REGULAR (0): ImageView + ImageMatrixController (primary for normal images)
  *   - TYPE_IMAGE_LARGE   (1): SubsamplingScaleImageView (fallback for huge images >4096px)
- *   - TYPE_VIDEO         (2): Static thumbnail + play button overlay
+ *   - TYPE_VIDEO         (2): Static poster frame like an image. A muted looping ExoPlayer
+ *                             exists only while the page is the current item.
  *
  * Gesture: The same ImgGstHandler touch listener is attached to both image view types.
  * For SSIV pages, it returns false → SSIV handles natively.
@@ -52,7 +55,9 @@ class VpAdpt(
   }
   // Map to retrieve the ZoomablePage wrapper for a given position (used by ImgFrg)
   private val zoomablePageMap = SparseArray<ZoomablePage>()
-  private var currentPosition = 0
+  // -1 until ImgFrg reports the visible page, so a neighbouring video never starts
+  // playing while the viewer is still settling on its initial item.
+  private var currentPosition = -1
   private val activeVideoHolders = mutableSetOf<WeakReference<VideoViewHolder>>()
   // Latest color-adjust values from settings. Applied to all bound pages immediately,
   // and to any new page as it's created in onCreateViewHolder.
@@ -90,22 +95,26 @@ class VpAdpt(
     mediaList = newList
     notifyDataSetChanged()
   }
+  /**
+   * The page the user is looking at. Its video (if any) plays; every other video page
+   * goes back to a static poster and releases its player.
+   */
   fun setCurrentPosition(position: Int) {
     currentPosition = position
-    for (ref in activeVideoHolders) {
-      val holder = ref.get()
-      if (holder?.adapterPosition == position) {
+    for (ref in activeVideoHolders.toList()) {
+      val holder = ref.get() ?: continue
+      if (holder.bindingAdapterPosition == position) {
         holder.startPlayback()
       } else {
-        holder?.pausePlayback()
+        holder.stopPlayback()
       }
     }
   }
   fun pauseAllVideos() {
-    for (ref in activeVideoHolders) { ref.get()?.pausePlayback() }
+    for (ref in activeVideoHolders.toList()) { ref.get()?.pausePlayback() }
   }
   fun releaseAllPlayers() {
-    for (ref in activeVideoHolders) { ref.get()?.releasePlayer() }
+    for (ref in activeVideoHolders.toList()) { ref.get()?.stopPlayback() }
     activeVideoHolders.clear()
   }
   override fun getItemCount(): Int = mediaList.size
@@ -249,93 +258,119 @@ class VpAdpt(
     }
   }
   // ----- Video -----
+  /**
+   * A video page behaves like a static image until it becomes the current page:
+   * it shows a poster frame (loaded with Coil, like any image) and owns no player.
+   * [startPlayback] creates a muted looping ExoPlayer and the poster is hidden when
+   * its first frame is rendered; [stopPlayback] releases it and restores the poster.
+   */
   inner class VideoViewHolder(itemView: View) : ViewHolder(itemView) {
     private val playerView: PlayerView = itemView.findViewById(R.id.playerView)
+    // The layout's fallback ImageView doubles as the static poster for videos.
+    private val poster: ImageView = itemView.findViewById(R.id.errorImage)
     private val progress: PulseOrbView = itemView.findViewById(R.id.progress)
     private var player: ExoPlayer? = null
-    private var currentPosition = -1
-    private var playerListener: Player.Listener? = null
+    private var boundItem: MediaItems? = null
+    private var boundPosition = RecyclerView.NO_POSITION
+    private val playerListener = object : Player.Listener {
+      override fun onRenderedFirstFrame() {
+        // Real video is on screen: drop the poster and the loading indicator.
+        poster.visibility = View.GONE
+        hideProgress()
+      }
+      override fun onPlayerError(error: PlaybackException) {
+        // Keep showing the poster frame if the video cannot be played.
+        hideProgress()
+      }
+    }
     private val attachListener = object : View.OnAttachStateChangeListener {
       override fun onViewAttachedToWindow(v: View) {
         activeVideoHolders.add(WeakReference(this@VideoViewHolder))
-        if (currentPosition == adapterPosition) {
-          // if (currentPosition == currentPositionGlobal) {
+        if (boundPosition != RecyclerView.NO_POSITION && boundPosition == currentPosition) {
           startPlayback()
         }
       }
       override fun onViewDetachedFromWindow(v: View) {
-        activeVideoHolders.removeAll { it.get() == this@VideoViewHolder }
-        pausePlayback()
+        activeVideoHolders.removeAll { it.get() == null || it.get() === this@VideoViewHolder }
+        // Off screen: free the player and make sure the poster is back for next time.
+        stopPlayback()
       }
     }
     init {
+      // The layout paints these black. Keep them transparent so the poster stays
+      // visible underneath until the first video frame has actually been rendered.
+      playerView.setBackgroundColor(Color.TRANSPARENT)
+      playerView.setShutterBackgroundColor(Color.TRANSPARENT)
       itemView.addOnAttachStateChangeListener(attachListener)
     }
     override fun bind(item: MediaItems, position: Int) {
-      currentPosition = position
+      boundItem = item
+      boundPosition = position
       zoomablePageMap.put(position, VideoZoomablePage()) // add dummy zoomable
-      // Set touch listener for gestures (long press etc.)
+      // Set touch listener for gestures (long press etc.). Both views can be on top.
       playerView.setOnTouchListener(imageTouchListener)
-      val context = itemView.context
-      // Create or reuse player
-      if (player == null) {
-        player = ExoPlayer.Builder(context).build().apply {
-          repeatMode = Player.REPEAT_MODE_ONE
-          volume = 0f
-        }
-        playerView.player = player
-        playerView.setControllerShowTimeoutMs(0)
-        // Custom controller layout
-        // playerView.setControllerLayoutId(R.layout.exo_custom_controls) // optional
-      }
-      // Stop and clear previous media
-      player?.stop()
-      player?.clearMediaItems()
-      // Set new media
-      progress.visibility = View.VISIBLE
-      playerView.visibility = View.INVISIBLE
-      // playerView.visibility = View.GONE
-      player?.setMediaItem(MediaItem.fromUri(item.uri))
-      player?.prepare()
-      // Show loading indicator
-      progress.start()
-      // Remove old listener to avoid duplicates
-      // playerListener?.let { player?.removeListener(it) }
-      // Create new listener
-      playerListener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) {
-          if (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) {
-            progress.visibility = View.GONE
-            progress.stop()
-            playerView.visibility = View.VISIBLE
-          }
-        }
-      }
-      player?.addListener(playerListener!!)
-      // If this position is currently active, start playback
-      if (position == currentPosition) {
+      poster.setOnTouchListener(imageTouchListener)
+      // A (re)bound page always starts static; only the current page plays.
+      releasePlayer()
+      showPoster(item)
+      if (itemView.isAttachedToWindow && position == currentPosition) {
         startPlayback()
       }
     }
-    fun startPlayback() {
-      player?.play()
+    private fun showPoster(item: MediaItems) {
+      hideProgress()
+      playerView.visibility = View.GONE
+      poster.setImageDrawable(null)
+      poster.visibility = View.VISIBLE
+      poster.load(item.uri) {
+        crossfade(false)
+        error(R.drawable.ic_broken_image)
+      }
     }
+    private fun hideProgress() {
+      progress.visibility = View.GONE
+      progress.stop()
+    }
+    /** Start (or resume) playback. Creates the player on first use. */
+    fun startPlayback() {
+      val existing = player
+      if (existing != null) {
+        existing.play()
+        return
+      }
+      val item = boundItem ?: return
+      val newPlayer = ExoPlayer.Builder(itemView.context).build().apply {
+        repeatMode = Player.REPEAT_MODE_ONE
+        volume = 0f
+        addListener(playerListener)
+        setMediaItem(MediaItem.fromUri(item.uri))
+        playWhenReady = true
+        prepare()
+      }
+      player = newPlayer
+      playerView.player = newPlayer
+      // Transparent until the first frame renders, so the poster is still visible.
+      playerView.visibility = View.VISIBLE
+      progress.visibility = View.VISIBLE
+      progress.start()
+    }
+    /** Pause but keep the player and its current frame (used when the app is paused). */
     fun pausePlayback() {
       player?.pause()
     }
+    /** Release the player and go back to the static poster. */
+    fun stopPlayback() {
+      if (player == null) return
+      releasePlayer()
+      playerView.visibility = View.GONE
+      poster.visibility = View.VISIBLE
+    }
     fun releasePlayer() {
-      playerListener?.let { player?.removeListener(it) }
-      playerListener = null
+      player?.removeListener(playerListener)
+      playerView.player = null
       player?.release()
       player = null
-      // playerView.player = null
-      itemView.removeOnAttachStateChangeListener(attachListener) // avoid leaks
-    }
-    fun onViewRecycled() {
-      // Pause and release when recycled
-      // releasePlayer()
-      // Remove from map
-      // zoomablePageMap.remove(currentPosition)
+      hideProgress()
     }
   }
 }

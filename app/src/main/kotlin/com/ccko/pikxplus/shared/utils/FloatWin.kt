@@ -187,7 +187,7 @@ class FloatWin(private val context: Context, private val anchorView: View) {
       currentPopup?.showAtLocation(anchorView.rootView, gravity, xOffset, yOffset)
     }
     if (autoHide) {
-      scheduleAutoHide(5000)
+      scheduleAutoHide(10000)
     }
   }
   /** Dismiss with the globally configured exit animation */
