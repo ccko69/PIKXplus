@@ -4,9 +4,10 @@ import android.graphics.Bitmap
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -14,22 +15,30 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.RequestOptions
 import com.ccko.pikxplus.R
 import com.ccko.pikxplus.shared.data.AlbumInfo
+/**
+ * Albums list adapter. One ViewHolder class serves the three card layouts (Classic, Grid,
+ * List); they share the same view ids. Nothing is resized while binding: sizes come from
+ * the layouts, thumbnails are requested at a fixed size per mode, and the only layout
+ * change (the selection-mode indicator row) happens once when selection mode toggles.
+ */
 class AlbumsAdpt(
   private val onAlbumClick: (AlbumInfo) -> Unit,
   private val onAlbumLongClick: ((AlbumInfo) -> Unit)? = null,
-  private val isGridMode: () -> Boolean = { false },
-  private val viewMode: () -> AlbumViewMode = { AlbumViewMode.LIST }
+  private val viewMode: () -> AlbumViewMode = { AlbumViewMode.CLASSIC },
+  /** Columns currently shown; used to size thumbnails and text. */
+  private val spanCount: () -> Int = { 1 }
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
   sealed class Item {
     data class Header(val title: String) : Item()
     data class Album(val albumInfo: AlbumInfo) : Item()
   }
   /**
-   * Selection mode for the toolbar.
-   * - [NONE]: normal browsing. Tapping an album opens it; long-press toggles bookmark.
-   * - [SELECT]: per-item toggle UI. Both bookmark and visibility icons are always
-   *   visible on every album and tappable. Hidden albums remain visible so they
+   * Selection mode for the top bar.
+   * - [NONE]: normal browsing. Tapping an album opens it; long-press enters [SELECT].
+   * - [SELECT]: per-item toggle UI. Both bookmark and visibility icons are visible on every
+   *   album (top-right, side by side) and tappable. Hidden albums remain visible so they
    *   can be un-hidden. Tapping the album body itself is a no-op.
+   * - [REARRANGE]: bookmarked albums can be dragged.
    */
   enum class SelectionMode { NONE, SELECT, REARRANGE }
   // External state owned by AlbumsFrg.
@@ -43,26 +52,45 @@ class AlbumsAdpt(
   /** Trailing "Rearrange" on the Bookmarks header. */
   var onRearrangeClick: (() -> Unit)? = null
   private val items = mutableListOf<Item>()
+  init {
+    // Stable ids keep thumbnails from flashing when the whole list is rebound.
+    setHasStableIds(true)
+  }
   fun setSelectionMode(mode: SelectionMode) {
     if (selectionMode == mode) return
     selectionMode = mode
     notifyDataSetChanged()
   }
   fun getSelectionMode(): SelectionMode = selectionMode
+  /**
+   * Replaces the list and dispatches fine-grained changes. Albums are copied first because
+   * [AlbumInfo] has mutable fields: comparing a mutated instance with itself would hide a
+   * bookmark/visibility change from DiffUtil.
+   */
   fun submitList(newItems: List<Item>) {
+    val fresh = newItems.map { if (it is Item.Album) Item.Album(it.albumInfo.copy()) else it }
+    val old = items.toList()
+    val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+      override fun getOldListSize(): Int = old.size
+      override fun getNewListSize(): Int = fresh.size
+      override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
+        stableIdOf(old[oldPos]) == stableIdOf(fresh[newPos])
+      override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+        old[oldPos] == fresh[newPos]
+    })
     items.clear()
-    items.addAll(newItems)
-    notifyDataSetChanged()
+    items.addAll(fresh)
+    diff.dispatchUpdatesTo(this)
   }
   /** Read-only snapshot of the current item list. Useful for bulk operations. */
   fun currentItems(): List<Item> = items.toList()
   /** Adapter positions of bookmarked albums only (for ItemTouchHelper). */
   fun bookmarkAlbumPositions(): List<Int> =
-  items.mapIndexedNotNull { index, item ->
-    if (item is Item.Album && item.albumInfo.isBookmarked && !item.albumInfo.isHidden) index else null
-  }
+    items.mapIndexedNotNull { index, item ->
+      if (item is Item.Album && item.albumInfo.isBookmarked && !item.albumInfo.isHidden) index else null
+    }
   fun albumIdAt(position: Int): String? =
-  (items.getOrNull(position) as? Item.Album)?.albumInfo?.id
+    (items.getOrNull(position) as? Item.Album)?.albumInfo?.id
   /** Swap two album rows in the local list (call before VM reorder). */
   fun swapItems(from: Int, to: Int): Boolean {
     if (from !in items.indices || to !in items.indices) return false
@@ -73,29 +101,30 @@ class AlbumsAdpt(
     notifyItemMoved(from, to)
     return true
   }
-  override fun getItemViewType(position: Int): Int =
-  when (items[position]) {
-    is Item.Header -> TYPE_HEADER
-    is Item.Album -> if (viewMode().isGridLike) TYPE_ALBUM_GRID else TYPE_ALBUM
+  override fun getItemId(position: Int): Long = stableIdOf(items[position])
+  private fun stableIdOf(item: Item): Long = when (item) {
+    is Item.Header -> 0x4000_0000_0000_0000L xor item.title.hashCode().toLong()
+    is Item.Album -> item.albumInfo.id.hashCode().toLong()
   }
-  /** Header spans the full row in grid mode; items always span 1. */
+  override fun getItemViewType(position: Int): Int =
+    when (items[position]) {
+      is Item.Header -> TYPE_HEADER
+      is Item.Album -> when (viewMode()) {
+        AlbumViewMode.CLASSIC -> TYPE_CLASSIC
+        AlbumViewMode.GRID -> TYPE_GRID
+        AlbumViewMode.LIST -> TYPE_LIST
+      }
+    }
+  /** Headers span the full row; albums always span 1. */
   fun spanSize(position: Int, spanCount: Int): Int =
-  if (viewMode().isGridLike && getItemViewType(position) == TYPE_HEADER) spanCount else 1
+    if (getItemViewType(position) == TYPE_HEADER) spanCount else 1
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
     val inflater = LayoutInflater.from(parent.context)
     return when (viewType) {
-      TYPE_HEADER -> {
-        val view = inflater.inflate(R.layout.item_album_header, parent, false)
-        HeaderVH(view)
-      }
-      TYPE_ALBUM_GRID -> {
-        val view = inflater.inflate(R.layout.item_album_grid, parent, false)
-        AlbumVH(view)
-      }
-      else -> {
-        val view = inflater.inflate(R.layout.item_album, parent, false)
-        AlbumVH(view)
-      }
+      TYPE_HEADER -> HeaderVH(inflater.inflate(R.layout.item_album_header, parent, false))
+      TYPE_GRID -> AlbumVH(inflater.inflate(R.layout.item_album_grid, parent, false), AlbumViewMode.GRID)
+      TYPE_LIST -> AlbumVH(inflater.inflate(R.layout.item_album_list, parent, false), AlbumViewMode.LIST)
+      else -> AlbumVH(inflater.inflate(R.layout.item_album, parent, false), AlbumViewMode.CLASSIC)
     }
   }
   override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -103,6 +132,11 @@ class AlbumsAdpt(
       is Item.Header -> (holder as HeaderVH).bind(item)
       is Item.Album -> (holder as AlbumVH).bind(item.albumInfo)
     }
+  }
+  override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+    super.onViewRecycled(holder)
+    // Stop a pending load so a recycled card never shows another album's thumbnail.
+    if (holder is AlbumVH) holder.clearThumbnail()
   }
   override fun getItemCount(): Int = items.size
   inner class HeaderVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -133,7 +167,7 @@ class AlbumsAdpt(
       }
     }
   }
-  inner class AlbumVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
+  inner class AlbumVH(itemView: View, private val mode: AlbumViewMode) : RecyclerView.ViewHolder(itemView) {
     private val albumName:  TextView = itemView.findViewById(R.id.albumName)
     private val photoCount: TextView = itemView.findViewById(R.id.photoCount)
     private val videoCount: TextView = itemView.findViewById(R.id.videoCount)
@@ -146,7 +180,23 @@ class AlbumsAdpt(
     private val photoCountContainer: View = itemView.findViewById(R.id.photoCountContainer)
     private val videoCountContainer: View = itemView.findViewById(R.id.videoCountContainer)
     private val albumContainer:      View = itemView.findViewById(R.id.albumContainer)
+    // Only present in List mode
+    private val pathText: TextView? = itemView.findViewById(R.id.albumPath)
+    private val textColumn: View? = itemView.findViewById(R.id.albumTextColumn)
     private var currentAlbum: AlbumInfo? = null
+    // The view in this layout that would run underneath the selection-mode indicators
+    // (top-right) and therefore has to stop short of them.
+    private val avoidView: View? = when (mode) {
+      AlbumViewMode.CLASSIC -> albumName
+      AlbumViewMode.LIST -> textColumn
+      AlbumViewMode.GRID -> null
+    }
+    // Layouts as inflated, kept so normal mode can be restored exactly.
+    private val bookmarkNormal = copyParams(bookmarkIndicator)
+    private val visibilityNormal = copyParams(visibilityIndicator)
+    private val avoidNormal = avoidView?.let { copyParams(it) }
+    // null = not applied yet; only changes when selection mode toggles.
+    private var indicatorsInSelectLayout: Boolean? = null
     init {
       // Move click listeners to init to prevent memory allocation on every scroll
       albumContainer.setOnClickListener {
@@ -161,38 +211,26 @@ class AlbumsAdpt(
         true
       }
     }
-    // @Suppress("DEPRECATION")
     fun bind(album: AlbumInfo) {
       currentAlbum = album
       val inSelect = selectionMode == SelectionMode.SELECT
-      val isGrid = isGridMode()
+      applyIndicatorLayout(inSelect)
       albumName.text = album.name
-      // Bookmark: in SELECT show on every card (center, red if on / white if off).
-      // Outside SELECT only bookmarked albums keep the corner badge.
+      // Bookmark / visibility indicators.
+      // SELECT: both are shown on every card (red if on / white if off) and tappable.
+      // Otherwise only bookmarked albums keep the badge, and hidden albums the eye.
+      val prim = itemView.context.getColor(R.color.clr_Prim)
+      val white = itemView.context.getColor(R.color.white)
       if (inSelect) {
         bookmarkIndicator.visibility = View.VISIBLE
         visibilityIndicator.visibility = View.VISIBLE
-        positionIndicator(bookmarkIndicator, center = true, end = true)
-        positionIndicator(visibilityIndicator, center = true, start = true)
-        // positionIndicator(visibilityIndicator, center = false, end = true)
-        val prim = itemView.context.getColor(R.color.clr_Prim)
-        val white = itemView.context.getColor(R.color.white)
         bookmarkIndicator.setColorFilter(if (album.isBookmarked) prim else white)
-        // bookmarkIndicator.setTranslationY(0.5f); bookmarkIndicator.setTranslationX(-1f)
-        // bookmarkIndicator.setScaleY(1.3f);       bookmarkIndicator.setScaleX(1.3f)
-        bookmarkIndicator.translationY = 1.5f; bookmarkIndicator.translationX = -1f
-        bookmarkIndicator.scaleY = 1.3f;         bookmarkIndicator.scaleX = 1.3f
         visibilityIndicator.setColorFilter(if (album.isHidden) prim else white)
-        visibilityIndicator.translationY = -1f; visibilityIndicator.translationX = 1f
-        visibilityIndicator.scaleY = 1.3f;         visibilityIndicator.scaleX = 1.3f
       } else {
         bookmarkIndicator.visibility = if (album.isBookmarked) View.VISIBLE else View.GONE
         visibilityIndicator.visibility = if (album.isHidden) View.VISIBLE else View.GONE
-        // positionIndicator(bookmarkIndicator, center = false, end = true)
-        // positionIndicator(visibilityIndicator, center = false, end = true)
-        positionIndicator(visibilityIndicator, center = true)
-        bookmarkIndicator.setColorFilter(itemView.context.getColor(R.color.clr_Prim))
-        visibilityIndicator.setColorFilter(itemView.context.getColor(R.color.white))
+        bookmarkIndicator.setColorFilter(prim)
+        visibilityIndicator.setColorFilter(white)
       }
       bookmarkIndicator.isSelected = album.isBookmarked
       visibilityIndicator.isSelected = album.isHidden
@@ -210,112 +248,144 @@ class AlbumsAdpt(
           onIndicatorToggled?.invoke(visibilityIndicator)
         }
       }
-      // --- CLEANED UP VISIBILITY LOGIC ---
       val hasPhotos = album.photoCount > 0
       photoCount.text = album.photoCount.toString()
       setViewsVisibility(hasPhotos, photoCount, photoIcon, photoCountContainer)
       val hasVideos = album.videoCount > 0
       videoCount.text = album.videoCount.toString()
       setViewsVisibility(hasVideos, videoCount, videoIcon, videoCountContainer)
-      // --- MODE SPECIFIC UI ---
-      val staticOptions = RequestOptions().decode(Bitmap::class.java) // Forces static decoding
-      if (isGrid) {
-        albumName.textSize = 12f
-        albumName.maxLines = 1
-        photoCount.textSize = 10f
-        videoCount.textSize = 10f
-        storageIcon.visibility = View.GONE
-        Glide.with(albumThumbnail.context)
-        .load(album.thumbnailUri)
-        .apply(staticOptions)
-        .override(240, 240)
-        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-        .centerCrop()
-        .optionalCenterInside()
-        .optionalFitCenter()
-        .encodeQuality(60)
-        .into(albumThumbnail)
-        val lp = albumContainer.layoutParams
-        lp.width = lp.height
-        albumContainer.layoutParams = lp
-      } else {
-        storageIcon.visibility = View.VISIBLE
-        storageIcon.setImageResource(if (album.isOnSdCard) R.drawable.ic_sd_card else R.drawable.ic_internal_storage)
-        Glide.with(albumThumbnail.context)
-        .load(album.thumbnailUri)
-        .apply(staticOptions)
-        .override(240, 240)
-        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-        .centerCrop()
-        .optionalFitCenter()
-        .encodeQuality(60)
-        .into(albumThumbnail)
-        val lp = albumContainer.layoutParams
-        lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-        albumContainer.layoutParams = lp
+      when (mode) {
+        AlbumViewMode.CLASSIC -> {
+          // More columns means narrower cards, so the text steps down with them.
+          val span = spanCount()
+          albumName.textSize = when { span <= 1 -> 16f; span == 2 -> 14f; else -> 12f }
+          val countSize = if (span >= 3) 10f else 12f
+          photoCount.textSize = countSize
+          videoCount.textSize = countSize
+          showStorageIcon(album)
+        }
+        AlbumViewMode.GRID -> {
+          // Grid cards never show the storage icon (hidden in the layout).
+        }
+        AlbumViewMode.LIST -> {
+          pathText?.text = album.relativePath?.trim('/').orEmpty()
+          showStorageIcon(album)
+        }
       }
+      loadThumbnail(album)
+    }
+    private fun showStorageIcon(album: AlbumInfo) {
+      storageIcon.visibility = View.VISIBLE
+      storageIcon.setImageResource(
+        if (album.isOnSdCard) R.drawable.ic_sd_card else R.drawable.ic_internal_storage
+      )
+    }
+    fun clearThumbnail() {
+      try {
+        Glide.with(albumThumbnail).clear(albumThumbnail)
+      } catch (_: IllegalArgumentException) {
+        // The host activity is already destroyed; there is nothing left to cancel.
+      }
+    }
+    private fun loadThumbnail(album: AlbumInfo) {
+      val (w, h) = thumbnailSize()
+      Glide.with(albumThumbnail)
+        .load(album.thumbnailUri)
+        .apply(STATIC_ONLY)
+        .override(w, h)
+        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+        .centerCrop()
+        .placeholder(R.color.surface_bg)
+        .dontAnimate()
+        .encodeQuality(60)
+        .into(albumThumbnail)
     }
     /**
-     * Move an indicator to the center of the card (selection mode) or a corner
-     * (normal mode). Works for both ConstraintLayout grid items and Frame/Relative
-     * list items via layout gravity fallback.
+     * Request size per mode, bucketed so changing the column count mostly reuses cached
+     * thumbnails instead of decoding a new size every time.
      */
-    private fun positionIndicator(
-      view: ImageView,
-      center: Boolean,
-      start: Boolean = false,
-      end: Boolean = false
-    ) {
-      val lp = view.layoutParams
-      if (lp is androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
-        if (center) {
-          lp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-          lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-          lp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-          lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-          lp.horizontalBias = 0.5f
-          lp.verticalBias = 0.5f
-        } else {
-          lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-          lp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-          if (start) {
-            lp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-            lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-          }
-          if (end) {
-            lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-            lp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-          }
-          lp.horizontalBias = if (end) 1f else 0f
-          lp.verticalBias = 0f
-        }
-        view.layoutParams = lp
-      } else if (lp is FrameLayout.LayoutParams) {
-        lp.gravity = when {
-          center -> android.view.Gravity.CENTER
-          end    -> android.view.Gravity.END
-          else   -> android.view.Gravity.START
-          // else -> android.view.Gravity.TOP or android.view.Gravity.START
-        }
-        view.layoutParams = lp
+    private fun thumbnailSize(): Pair<Int, Int> {
+      val dm = itemView.resources.displayMetrics
+      val columnWidth = dm.widthPixels / spanCount().coerceAtLeast(1)
+      return when (mode) {
+        AlbumViewMode.CLASSIC -> bucket(columnWidth) to (80 * dm.density).toInt()
+        AlbumViewMode.GRID -> bucket(columnWidth).let { it to it }
+        AlbumViewMode.LIST -> (72 * dm.density).toInt().let { it to it }
       }
     }
+    private fun bucket(px: Int): Int = (((px + 119) / 120) * 120).coerceIn(120, 720)
+    /**
+     * Selection mode moves the two indicators out of the card's centre into one row at the
+     * top-right, bookmark in the corner with the visibility eye to its left, and shortens
+     * the title so it does not run underneath them. This only touches layout params when
+     * the state actually changes, never on an ordinary rebind.
+     */
+    private fun applyIndicatorLayout(inSelect: Boolean) {
+      if (indicatorsInSelectLayout == inSelect) return
+      val firstBind = indicatorsInSelectLayout == null
+      indicatorsInSelectLayout = inSelect
+      // A fresh card is already laid out as inflated (normal mode); nothing to do.
+      if (firstBind && !inSelect) return
+      val bookmarkBase = bookmarkNormal ?: return
+      val visibilityBase = visibilityNormal ?: return
+      val unset = ConstraintLayout.LayoutParams.UNSET
+      val parentId = ConstraintLayout.LayoutParams.PARENT_ID
+      val margin = dp(4)
+      bookmarkIndicator.layoutParams = ConstraintLayout.LayoutParams(bookmarkBase).apply {
+        if (inSelect) {
+          topToTop = parentId; topToBottom = unset
+          bottomToBottom = unset; bottomToTop = unset
+          startToStart = unset; startToEnd = unset
+          endToStart = unset; endToEnd = parentId
+          topMargin = margin; bottomMargin = 0
+          marginStart = 0; marginEnd = margin
+        }
+      }
+      visibilityIndicator.layoutParams = ConstraintLayout.LayoutParams(visibilityBase).apply {
+        if (inSelect) {
+          topToTop = parentId; topToBottom = unset
+          bottomToBottom = unset; bottomToTop = unset
+          startToStart = unset; startToEnd = unset
+          endToEnd = unset; endToStart = bookmarkIndicator.id
+          topMargin = margin; bottomMargin = 0
+          marginStart = 0; marginEnd = 0
+        }
+      }
+      val avoid = avoidView
+      val avoidBase = avoidNormal
+      if (avoid != null && avoidBase != null) {
+        avoid.layoutParams = ConstraintLayout.LayoutParams(avoidBase).apply {
+          if (inSelect) {
+            endToEnd = unset
+            endToStart = visibilityIndicator.id
+            marginEnd = margin
+          }
+        }
+      }
+    }
+    private fun copyParams(view: View): ConstraintLayout.LayoutParams? =
+      (view.layoutParams as? ConstraintLayout.LayoutParams)?.let { ConstraintLayout.LayoutParams(it) }
+    private fun dp(value: Int): Int =
+      (value * itemView.resources.displayMetrics.density + 0.5f).toInt()
   }
   // Helper function placed inside the Adapter class
   private fun setViewsVisibility(isVisible: Boolean, vararg views: View) {
     val visibility = if (isVisible) View.VISIBLE else View.GONE
     views.forEach { it.visibility = visibility }
   }
-  /** Install a SpanSizeLookup so headers span the full row in grid mode. */
+  /** Install a SpanSizeLookup so headers span the full row. */
   fun installSpanSizeLookup(layoutManager: GridLayoutManager) {
     layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
       override fun getSpanSize(position: Int): Int =
-      this@AlbumsAdpt.spanSize(position, layoutManager.spanCount)
+        this@AlbumsAdpt.spanSize(position, layoutManager.spanCount)
     }
   }
   companion object {
     private const val TYPE_HEADER = 0
-    private const val TYPE_ALBUM = 1
-    private const val TYPE_ALBUM_GRID = 2
+    private const val TYPE_CLASSIC = 1
+    private const val TYPE_GRID = 2
+    private const val TYPE_LIST = 3
+    /** Forces static decoding so animated images never play inside a thumbnail. */
+    private val STATIC_ONLY = RequestOptions().decode(Bitmap::class.java)
   }
 }

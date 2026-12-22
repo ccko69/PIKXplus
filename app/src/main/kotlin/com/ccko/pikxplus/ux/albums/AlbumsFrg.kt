@@ -5,21 +5,21 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.view.*
+import android.view.animation.AccelerateInterpolator
 import android.widget.ProgressBar
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.ccko.pikxplus.MainActivity
 import com.ccko.pikxplus.R
+import com.ccko.pikxplus.shared.utils.FloatWin
 import kotlinx.coroutines.launch
 class AlbumsFrg : Fragment() {
   companion object {
@@ -30,10 +30,13 @@ class AlbumsFrg : Fragment() {
   private var viewModel: AlbumsVM? = null
   private var adapter: AlbumsAdpt? = null
   private var listener: OnAlbumSelectedListener? = null
-  // Toolbar menu state
+  // Top bar state
   private var selectionMode: AlbumsAdpt.SelectionMode = AlbumsAdpt.SelectionMode.NONE
-  /** Phase 2: Grid (large cards) is the default, not list. */
-  private var albumViewMode: AlbumViewMode = AlbumViewMode.GRID
+  /** Classic is the default; every mode remembers its own column count. */
+  private var albumViewMode: AlbumViewMode = AlbumViewMode.CLASSIC
+  private var albumSpan: Int = AlbumViewMode.CLASSIC.defaultSpan
+  private var moreWindow: FloatWin? = null
+  private var displaySheet: AlbumDisplaySheet? = null
   private var bookmarkTouchHelper: ItemTouchHelper? = null
   private var pendingBookmarkOrder: MutableList<String>? = null
   // Compatibility data class – used to bridge with MainActivity's listener.
@@ -61,53 +64,94 @@ class AlbumsFrg : Fragment() {
     savedInstanceState: Bundle?
   ): View {
     // _binding = FrgAlbumsBinding.inflate(inflater, container, false)
-    val a = inflater.inflate(R.layout.frg_albums, container, false)
-    @Suppress("DEPRECATION")
-    setHasOptionsMenu(true)
-    hasOptionsMenu()
-    return a
+    return inflater.inflate(R.layout.frg_albums, container, false)
   }
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    // (activity as? AppCompatActivity)?.supportActionBar?.hide()
-    setupToolbar()
+    setupTopBar()
     initializeViewModel()
     setupRecyclerView()
     setupSwipeRefresh()
     observeViewModel()
     loadAlbums()
   }
-  private fun setupToolbar() {
-    val activity = activity as? AppCompatActivity ?: return
-    val toolbar = requireView().findViewById<Toolbar>(R.id.toolbarAlbums)
-    activity.setSupportActionBar(toolbar)
-    activity.supportActionBar?.setDisplayShowTitleEnabled(true)
-    toolbar.setOnMenuItemClickListener { item ->
-      when (item.itemId) {
-        R.id.action_bookmark -> {
-          if (selectionMode == AlbumsAdpt.SelectionMode.SELECT) {
-            // In SELECT mode this slot means "Select All" — bulk-bookmark every visible album.
-            selectAllAlbums()
-          } else {
-            toggleBookmarkSelectionMode()
-          }
-          true
-        }
-        R.id.action_manage -> {
-          when (selectionMode) {
-            AlbumsAdpt.SelectionMode.SELECT -> exitSelectionMode()
-            AlbumsAdpt.SelectionMode.REARRANGE -> exitRearrangeMode()
-            AlbumsAdpt.SelectionMode.NONE -> toggleManageSelectionMode()
-          }
-          true
-        }
-        R.id.action_grid_list -> {
-          toggleGridListMode()
-          true
-        }
-        else -> false
+  // ===== TOP BAR =====
+  private fun setupTopBar() {
+    val root = requireView()
+    root.findViewById<View>(R.id.btnAlbumsMore).setOnClickListener { showMoreMenu(it) }
+    root.findViewById<View>(R.id.btnAlbumsSelectAll).setOnClickListener {
+      // In SELECT mode this means "Select All" — bulk-bookmark every visible album.
+      selectAllAlbums()
+    }
+    root.findViewById<View>(R.id.btnAlbumsDone).setOnClickListener {
+      when (selectionMode) {
+        AlbumsAdpt.SelectionMode.SELECT -> exitSelectionMode()
+        AlbumsAdpt.SelectionMode.REARRANGE -> exitRearrangeMode()
+        AlbumsAdpt.SelectionMode.NONE -> Unit
       }
     }
+    updateTopBar()
+  }
+  /** Normal: More. Selecting: Select All + Done. Rearranging: Done. */
+  private fun updateTopBar() {
+    val root = view ?: return
+    val normal = selectionMode == AlbumsAdpt.SelectionMode.NONE
+    root.findViewById<View>(R.id.btnAlbumsMore).visibility = if (normal) View.VISIBLE else View.GONE
+    root.findViewById<View>(R.id.btnAlbumsDone).visibility = if (normal) View.GONE else View.VISIBLE
+    root.findViewById<View>(R.id.btnAlbumsSelectAll).visibility =
+      if (selectionMode == AlbumsAdpt.SelectionMode.SELECT) View.VISIBLE else View.GONE
+  }
+  /** The "More" menu: a FloatWin anchored under the button, styled like the viewer's. */
+  private fun showMoreMenu(anchor: View) {
+    val ctx = context ?: return
+    moreWindow?.dismiss()
+    val win = FloatWin(ctx, anchor)
+    moreWindow = win
+    // Place it right under the button, aligned to the screen's right edge.
+    val location = IntArray(2)
+    anchor.getLocationOnScreen(location)
+    val screenWidth = resources.displayMetrics.widthPixels
+    val xOffset = (screenWidth - (location[0] + anchor.width)).coerceAtLeast(0) + win.dpToPx(8)
+    val yOffset = location[1] + anchor.height
+    win.show(
+      R.layout.float_albums_more,
+      ViewGroup.LayoutParams.WRAP_CONTENT,
+      ViewGroup.LayoutParams.WRAP_CONTENT,
+      yOffset,
+      xOffset,
+      Gravity.TOP or Gravity.END,
+      { content ->
+        content.findViewById<View>(R.id.btn_albums_bookmark).setOnClickListener {
+          win.dismiss()
+          if (selectionMode == AlbumsAdpt.SelectionMode.NONE) enterSelectionMode()
+        }
+        content.findViewById<View>(R.id.btn_albums_manage).setOnClickListener {
+          win.dismiss()
+          if (selectionMode == AlbumsAdpt.SelectionMode.NONE) enterSelectionMode()
+        }
+        content.findViewById<View>(R.id.btn_albums_view_mode).setOnClickListener {
+          win.dismiss()
+          showDisplaySheet()
+        }
+      },
+      autoHide = true,
+      focusable = false,
+      animConfig = FloatWin.AnimationConfig(
+        duration = 350,
+        interpolator = AccelerateInterpolator(),
+        type = FloatWin.AnimationType.SLIDE_LEFT
+      )
+    )
+  }
+  private fun showDisplaySheet() {
+    val ctx = context ?: return
+    displaySheet?.dismiss()
+    displaySheet = AlbumDisplaySheet(
+      context = ctx,
+      initialMode = albumViewMode,
+      spanFor = { mode -> loadSpan(mode) },
+      onChanged = { mode, span -> setViewMode(mode, span) }
+    ).also { it.show() }
   }
   /** In SELECT mode, bulk-bookmark every currently-visible album in one prefs write. */
   private fun selectAllAlbums() {
@@ -127,81 +171,62 @@ class AlbumsFrg : Fragment() {
     .setDuration(120L)
     .start()
   }
-  private fun toggleBookmarkSelectionMode() {
-    // Both toolbar icons now enter/exit the unified SELECT mode.
-    toggleSelectMode()
-  }
-  private fun toggleManageSelectionMode() {
-    // Both toolbar icons now enter/exit the unified SELECT mode.
-    toggleSelectMode()
-  }
-  private fun toggleSelectMode() {
-    if (selectionMode == AlbumsAdpt.SelectionMode.SELECT) {
-      exitSelectionMode()
-    } else {
-      enterSelectionMode()
-    }
-  }
   private fun enterSelectionMode() {
     selectionMode = AlbumsAdpt.SelectionMode.SELECT
     adapter?.setSelectionMode(selectionMode)
     viewModel?.setIncludeHidden(true)
-    val toolbar = requireView().findViewById<Toolbar>(R.id.toolbarAlbums)
-    // Repurpose the toolbar: primary slot = "Select All", secondary = "Done".
-    toolbar.menu?.findItem(R.id.action_bookmark)
-    ?.setIcon(R.drawable.ic_check_all)
-    ?.setTitle(R.string.select_all)
-    toolbar.menu?.findItem(R.id.action_manage)
-    ?.setIcon(R.drawable.ic_check)
-    ?.setTitle(R.string.done)
+    updateTopBar()
   }
   private fun exitSelectionMode() {
     selectionMode = AlbumsAdpt.SelectionMode.NONE
     adapter?.setSelectionMode(selectionMode)
     viewModel?.setIncludeHidden(false)
-    // Restore default toolbar icons + titles.
-    val toolbar = requireView().findViewById<Toolbar>(R.id.toolbarAlbums)
-    toolbar.menu?.findItem(R.id.action_bookmark)
-    ?.setIcon(R.drawable.ic_bookmark)
-    ?.setTitle(R.string.bookmark)
-    toolbar.menu?.findItem(R.id.action_manage)
-    ?.setIcon(R.drawable.ic_visibility)
-    ?.setTitle(R.string.manage_albums)
+    updateTopBar()
   }
-  /** Cycles Grid → Compact → List → Grid and persists the choice. */
-  private fun toggleGridListMode() {
-    albumViewMode = when (albumViewMode) {
-      AlbumViewMode.GRID -> AlbumViewMode.COMPACT
-      AlbumViewMode.COMPACT -> AlbumViewMode.LIST
-      AlbumViewMode.LIST -> AlbumViewMode.GRID
-    }
+  // ===== VIEW MODE =====
+  /** Applies a mode + column count chosen in the sheet, persists both, and updates the list. */
+  private fun setViewMode(mode: AlbumViewMode, span: Int) {
+    albumViewMode = mode
+    albumSpan = mode.clampSpan(span)
     persistAlbumViewMode()
     applyAlbumViewMode()
   }
+  private fun loadSpan(mode: AlbumViewMode): Int =
+    mode.clampSpan(MainActivity.prefs.getInt(AlbumViewMode.spanPrefKey(mode), mode.defaultSpan))
   private fun restoreAlbumViewMode() {
-    val raw = MainActivity.prefs.getString(AlbumViewMode.PREF_KEY, null)
-    albumViewMode = AlbumViewMode.fromPrefs(raw)
+    val prefs = MainActivity.prefs
+    val saved = AlbumViewMode.parse(prefs.getString(AlbumViewMode.PREF_KEY, null))
+    if (saved != null) {
+      albumViewMode = saved
+      albumSpan = loadSpan(saved)
+      return
+    }
+    // First run after the Classic/Grid/List update: carry the old choice over.
+    val legacy = AlbumViewMode.fromLegacy(prefs.getString(AlbumViewMode.LEGACY_PREF_KEY, null))
+    albumViewMode = legacy?.first ?: AlbumViewMode.CLASSIC
+    albumSpan = albumViewMode.clampSpan(legacy?.second ?: albumViewMode.defaultSpan)
   }
   private fun persistAlbumViewMode() {
-    MainActivity.prefs.edit()?.putString(AlbumViewMode.PREF_KEY, albumViewMode.name)?.apply()
+    MainActivity.prefs.edit()
+      ?.putString(AlbumViewMode.PREF_KEY, albumViewMode.name)
+      ?.putInt(AlbumViewMode.spanPrefKey(albumViewMode), albumSpan)
+      ?.apply()
   }
+  /** Columns actually shown: wide screens get twice the chosen count (except List). */
+  private fun effectiveSpan(): Int =
+    if (albumViewMode != AlbumViewMode.LIST && isTabletOrLandscape()) albumSpan * 2 else albumSpan
   private fun applyAlbumViewMode() {
-    val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums) ?: return
     val ryclAlbums = view?.findViewById<RecyclerView>(R.id.ryclAlbums) ?: return
-    toolbar.menu?.findItem(R.id.action_grid_list)?.setIcon(
-      when (albumViewMode) {
-        AlbumViewMode.LIST -> R.drawable.ic_list_album
-        else -> R.drawable.ic_grid
-      }
-    )
-    if (albumViewMode.isGridLike) {
-      val span = albumViewMode.spanCountFor(isTabletOrLandscape())
-      val glm = androidx.recyclerview.widget.GridLayoutManager(context, span)
+    val span = effectiveSpan()
+    val existing = ryclAlbums.layoutManager as? GridLayoutManager
+    if (existing == null) {
+      val glm = GridLayoutManager(context, span)
       adapter?.installSpanSizeLookup(glm)
       ryclAlbums.layoutManager = glm
-    } else {
-      ryclAlbums.layoutManager = LinearLayoutManager(context)
+    } else if (existing.spanCount != span) {
+      existing.spanCount = span
     }
+    // Item type, text sizes and thumbnail sizes all depend on the mode and span.
     adapter?.notifyDataSetChanged()
   }
   private fun isTabletOrLandscape(): Boolean {
@@ -210,13 +235,13 @@ class AlbumsFrg : Fragment() {
     return widthDp >= 600f ||
     resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   }
-  @Suppress("DEPRECATION")
-  override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-    inflater.inflate(R.menu.menu_albums, menu)
-    super.onCreateOptionsMenu(menu, inflater)
-  }
   override fun onDestroyView() {
     super.onDestroyView()
+    moreWindow?.dismiss()
+    moreWindow = null
+    displaySheet?.dismiss()
+    displaySheet = null
+    bookmarkTouchHelper?.attachToRecyclerView(null)
     // _binding = null
     adapter = null
   }
@@ -243,8 +268,8 @@ class AlbumsFrg : Fragment() {
         // Long press enters selection mode (per user request), it does NOT bookmark.
         enterSelectionMode()
       },
-      isGridMode = { albumViewMode.isGridLike },
-      viewMode = { albumViewMode }
+      viewMode = { albumViewMode },
+      spanCount = { effectiveSpan() }
     )
     // Per-item callbacks for the unified SELECT mode.
     newAdapter.onBookmarkToggle = { albumInfo ->
@@ -273,10 +298,7 @@ class AlbumsFrg : Fragment() {
     pendingBookmarkOrder = adapter?.bookmarkAlbumPositions()
     ?.mapNotNull { adapter?.albumIdAt(it) }
     ?.toMutableList()
-    val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums)
-    toolbar?.menu?.findItem(R.id.action_manage)
-    ?.setIcon(R.drawable.ic_check)
-    ?.setTitle(R.string.done)
+    updateTopBar()
     Toast.makeText(context, "Drag bookmarks to reorder", Toast.LENGTH_SHORT).show()
   }
   private fun exitRearrangeMode() {
@@ -286,10 +308,7 @@ class AlbumsFrg : Fragment() {
     pendingBookmarkOrder = null
     selectionMode = AlbumsAdpt.SelectionMode.NONE
     adapter?.setSelectionMode(selectionMode)
-    val toolbar = view?.findViewById<Toolbar>(R.id.toolbarAlbums)
-    toolbar?.menu?.findItem(R.id.action_manage)
-    ?.setIcon(R.drawable.ic_visibility)
-    ?.setTitle(R.string.manage_albums)
+    updateTopBar()
   }
   private fun attachBookmarkDragHelper(rv: RecyclerView) {
     bookmarkTouchHelper?.attachToRecyclerView(null)

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:background="@drawable/round_bg_red_stroke"
+  android:orientation="vertical"
+  android:padding="12dp">
+  <LinearLayout android:id="@+id/btn_albums_bookmark"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <TextView style="@style/VMTxt"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical|start"
+      android:text="Bookmark albums" />
+    <ImageButton style="@style/StpBtn"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center_vertical|start"
+      android:src="@drawable/ic_bookmark" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/btn_albums_manage"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <TextView style="@style/VMTxt"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical|start"
+      android:text="Manage visibility" />
+    <ImageButton style="@style/StpBtn"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center_vertical|start"
+      android:src="@drawable/ic_visibility" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/btn_albums_view_mode"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <TextView style="@style/VMTxt"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical|start"
+      android:text="View mode" />
+    <ImageButton style="@style/StpBtn"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center_vertical|start"
+      android:src="@drawable/ic_grid" />
+  </LinearLayout>
+</LinearLayout>

@@ -1,77 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Grid mode: a square card. The size comes only from the thumbnail's 1:1 ratio and the
+  width the GridLayoutManager gives the card, so every card in every span count has the
+  same shape and nothing is resized while binding. Constraints are only used on direct
+  ConstraintLayout children (the old layout put them on views inside a LinearLayout,
+  where they are ignored). Ids match item_album.xml so one ViewHolder serves all modes.
+-->
 <com.google.android.material.card.MaterialCardView
   xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   android:id="@+id/albumContainer"
-  android:layout_width="wrap_content"
+  android:layout_width="match_parent"
   android:layout_height="wrap_content"
-  android:layout_margin="6dp"
+  android:layout_margin="4dp"
   android:clickable="true"
   android:focusable="true"
-  app:cardBackgroundColor="@color/surface_elevated"
-  app:cardCornerRadius="8dp"
+  android:foreground="@drawable/fg_btn_square_light"
+  app:cardBackgroundColor="@color/surface_bg"
+  app:cardCornerRadius="4dp"
   app:cardElevation="2dp">
   <androidx.constraintlayout.widget.ConstraintLayout
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content">
-    <!-- Tall cover prioritizes the image (Phase 2 large-card default) -->
     <ImageView
       android:id="@+id/albumThumbnail"
       android:layout_width="0dp"
       android:layout_height="0dp"
-      android:contentDescription="@null"
+      android:background="@color/surface_bg"
       android:scaleType="centerCrop"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintDimensionRatio="3:4"
+      app:layout_constraintDimensionRatio="H,1:1"
       app:layout_constraintEnd_toEndOf="parent"
       app:layout_constraintStart_toStartOf="parent"
       app:layout_constraintTop_toTopOf="parent"/>
-    <!-- Bottom gradient scrim for text legibility -->
-    <!--View
-        android:id="@+id/albumScrim"
-        android:layout_width="0dp"
-        android:layout_height="72dp"
-        android:background="@drawable/bg_album_card_scrim"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" /-->
+    <!-- Darkens the bottom so the text stays readable on any thumbnail -->
+    <View
+      android:id="@+id/albumScrim"
+      android:layout_width="0dp"
+      android:layout_height="64dp"
+      android:background="@drawable/gradient_bottom2top_fade"
+      app:layout_constraintBottom_toBottomOf="@id/albumThumbnail"
+      app:layout_constraintEnd_toEndOf="parent"
+      app:layout_constraintStart_toStartOf="parent"/>
+    <!-- Both counts live in one row, so the name can sit above it whichever of them is empty -->
     <LinearLayout
+      android:id="@+id/albumCountsRow"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:gravity="start"
-      android:orientation="vertical">
-      <TextView
-        android:id="@+id/albumName"
-        style="@style/DrkShdwR3x1y1"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_gravity="start|bottom"
-        android:layout_marginBottom="4dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingHorizontal="4dp"
-        android:text="Album Name"
-        android:textColor="@color/white"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@id/photoCountContainer"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"/>
+      android:layout_marginBottom="6dp"
+      android:layout_marginStart="6dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      app:layout_constraintBottom_toBottomOf="@id/albumThumbnail"
+      app:layout_constraintStart_toStartOf="parent">
       <LinearLayout
         android:id="@+id/photoCountContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="start|bottom"
-        android:layout_marginBottom="8dp"
-        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="@id/albumThumbnail"
-        app:layout_constraintStart_toStartOf="parent">
+        android:orientation="horizontal">
         <ImageView
           android:id="@+id/photoIcon"
           android:layout_width="14dp"
-          android:layout_height="14dp"
+          android:layout_height="12dp"
           android:layout_marginEnd="3dp"
           android:src="@drawable/ic_photo"
           app:tint="@color/white"/>
@@ -80,7 +71,6 @@
           style="@style/DrkShdwR3x1y1"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:text="1000"
           android:textColor="@color/white"
           android:textSize="10sp"
           android:textStyle="bold"/>
@@ -89,17 +79,12 @@
         android:id="@+id/videoCountContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="start|bottom"
-        android:layout_marginBottom="8dp"
-        android:layout_marginStart="6dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="@id/albumThumbnail"
-        app:layout_constraintStart_toEndOf="@id/photoCountContainer">
+        android:orientation="horizontal">
         <ImageView
           android:id="@+id/videoIcon"
-          android:layout_width="14dp"
-          android:layout_height="14dp"
+          android:layout_width="12dp"
+          android:layout_height="12dp"
           android:layout_marginEnd="3dp"
           android:src="@drawable/ic_play_circle"
           app:tint="@color/white"/>
@@ -108,40 +93,57 @@
           style="@style/DrkShdwR3x1y1"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:text="1000"
           android:textColor="@color/white"
           android:textSize="10sp"
           android:textStyle="bold"/>
       </LinearLayout>
     </LinearLayout>
+    <TextView
+      android:id="@+id/albumName"
+      style="@style/DrkShdwR3x1y1"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="2dp"
+      android:layout_marginHorizontal="6dp"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="@color/white"
+      android:textSize="12sp"
+      android:textStyle="bold"
+      app:layout_constraintBottom_toTopOf="@id/albumCountsRow"
+      app:layout_constraintEnd_toEndOf="parent"
+      app:layout_constraintStart_toStartOf="parent"/>
+    <!-- Hidden-album indicator: centered on the thumbnail (like Classic) -->
+    <ImageView
+      android:id="@+id/visibilityIndicator"
+      android:layout_width="28dp"
+      android:layout_height="28dp"
+      android:src="@drawable/ic_visibility"
+      app:layout_constraintBottom_toBottomOf="@id/albumThumbnail"
+      app:layout_constraintEnd_toEndOf="parent"
+      app:layout_constraintStart_toStartOf="parent"
+      app:layout_constraintTop_toTopOf="@id/albumThumbnail"
+      app:tint="@color/white_red"/>
+    <ImageView
+      android:id="@+id/bookmarkIndicator"
+      android:layout_width="28dp"
+      android:layout_height="28dp"
+      android:layout_marginEnd="2dp"
+      android:layout_marginTop="2dp"
+      android:src="@drawable/ic_bookmark"
+      app:layout_constraintEnd_toEndOf="parent"
+      app:layout_constraintTop_toTopOf="parent"
+      app:tint="@color/white_red"/>
+    <!-- Not used in Grid mode, kept so the shared ViewHolder finds every id -->
     <ImageView
       android:id="@+id/storageIcon"
       android:layout_width="16dp"
       android:layout_height="16dp"
-      android:layout_margin="8dp"
+      android:layout_marginBottom="6dp"
+      android:layout_marginEnd="6dp"
       android:visibility="gone"
+      app:layout_constraintBottom_toBottomOf="@id/albumThumbnail"
       app:layout_constraintEnd_toEndOf="parent"
-      app:layout_constraintTop_toTopOf="parent"
-      app:tint="@color/white"/>
-    <ImageView
-      android:id="@+id/bookmarkIndicator"
-      android:layout_width="24dp"
-      android:layout_height="24dp"
-      android:layout_margin="8dp"
-      android:src="@drawable/ic_bookmark"
-      android:visibility="gone"
-      app:layout_constraintStart_toStartOf="parent"
-      app:layout_constraintTop_toTopOf="parent"
-      app:tint="@color/clr_Prim"/>
-    <ImageView
-      android:id="@+id/visibilityIndicator"
-      android:layout_width="24dp"
-      android:layout_height="24dp"
-      android:layout_margin="8dp"
-      android:src="@drawable/ic_visibility_off"
-      android:visibility="gone"
-      app:layout_constraintEnd_toStartOf="@id/storageIcon"
-      app:layout_constraintTop_toTopOf="parent"
       app:tint="@color/white"/>
   </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

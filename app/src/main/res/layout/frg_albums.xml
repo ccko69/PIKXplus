@@ -12,16 +12,66 @@
     android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
     app:background="@drawable/gradient_top2bottom_fade"
     app:liftOnScroll="true">
-    <androidx.appcompat.widget.Toolbar
-      android:id="@+id/toolbarAlbums"
+    <!-- Custom top bar (replaces the Toolbar + options menu). Same pattern as topBar in frg_img.xml. -->
+    <LinearLayout
+      android:id="@+id/albumsTopBar"
       android:layout_width="match_parent"
       android:layout_height="80dp"
-      android:title="@string/albums"
-      app:layout_scrollFlags="scroll|enterAlways"
-      app:title="Albums"
-      app:titleMarginStart="16dp"
-      app:titleTextColor="@color/white"/>
-    <!-- Progress indicator under toolbar -->
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingEnd="8dp"
+      android:paddingStart="16dp"
+      app:layout_scrollFlags="scroll|enterAlways">
+      <TextView
+        android:id="@+id/albumsTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:text="@string/albums"
+        android:textColor="@color/white"
+        android:textSize="20sp"/>
+      <!-- Selection mode only -->
+      <ImageButton
+        android:id="@+id/btnAlbumsSelectAll"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/select_all"
+        android:focusable="true"
+        android:padding="4dp"
+        android:src="@drawable/ic_check_all"
+        android:tint="@color/white"
+        android:visibility="gone"/>
+      <!-- Selection and rearrange modes -->
+      <ImageButton
+        android:id="@+id/btnAlbumsDone"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/done"
+        android:focusable="true"
+        android:padding="4dp"
+        android:src="@drawable/ic_check"
+        android:tint="@color/white"
+        android:visibility="gone"/>
+      <ImageButton
+        android:id="@+id/btnAlbumsMore"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="More"
+        android:focusable="true"
+        android:padding="4dp"
+        android:src="@drawable/ic_more_vert"
+        android:tint="@color/white"/>
+    </LinearLayout>
+    <!-- Progress indicator under the top bar -->
     <ProgressBar
       android:id="@+id/progressBarAlbums"
       style="@android:style/Widget.ProgressBar.Horizontal"
